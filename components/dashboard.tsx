@@ -136,8 +136,14 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
                     <strong>{document.title}</strong>
                     <span className="muted">
                       {document.shareCount === 0
-                        ? "Only you"
+                        ? !document.isPublic && "Only you"
                         : `Shared with ${document.shareCount} ${document.shareCount === 1 ? "person" : "people"}`}
+                      {document.isPublic && (
+                        <>
+                          {" "}
+                          <span className="badge">Public link</span>
+                        </>
+                      )}
                     </span>
                     <Updated at={document.updatedAt} />
                   </Link>
@@ -186,6 +192,7 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
           <p>
             This can&apos;t be undone.
             {deleting.shareCount > 0 && " Everyone it's shared with will lose it too."}
+            {deleting.isPublic && " Its public link will stop working."}
           </p>
           <div className="modal-actions">
             <button className="button" onClick={() => setDeleting(null)}>

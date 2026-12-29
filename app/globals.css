@@ -169,7 +169,8 @@ select:disabled { cursor: default; opacity: 0.5; }
 .document-meta .owner::before { content: "·"; margin-right: 0.4rem; }
 .signed-in { display: inline-flex; margin-left: 0.25rem; }
 .title { display: block; width: 100%; max-width: 40rem; padding: 0.1rem 0.4rem; border: 1px solid transparent; border-radius: 6px; background: none; font-size: 1.0625rem; font-weight: 600; text-overflow: ellipsis; }
-.title:hover:not(:read-only) { border-color: var(--line); }
+h1.title { overflow: hidden; line-height: 1.5; white-space: nowrap; }
+input.title:hover:not(:read-only) { border-color: var(--line); }
 .status.retrying, .status.conflict, .status.blocked { color: var(--danger); }
 .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 1.25rem; background: var(--warn-soft); border-bottom: 1px solid #ecd9a4; font-size: 0.9375rem; }
 
@@ -207,6 +208,10 @@ dialog::backdrop { background: rgb(20 30 40 / 0.4); }
 .people li { display: flex; align-items: center; gap: 0.6rem; }
 .person { flex: 1; min-width: 0; }
 .person strong, .person .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.visibility { display: flex; align-items: center; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.visibility-icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--canvas); color: var(--muted); }
+.visibility .person span { display: block; color: var(--muted); font-size: 0.875rem; }
 
 @media (max-width: 640px) {
   .account-name, .editor-bar .owner, .signed-in, .documents .column-labels { display: none; }

@@ -17,6 +17,8 @@ export const SCHEMA_SQL = [
      created_at timestamptz NOT NULL DEFAULT now(),
      updated_at timestamptz NOT NULL DEFAULT now()
    )`,
+  // Added after the first release, so existing databases need it too. Private unless changed.
+  `ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_public boolean NOT NULL DEFAULT false`,
   `CREATE TABLE IF NOT EXISTS document_shares (
      document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
      user_id     text NOT NULL REFERENCES users(id),

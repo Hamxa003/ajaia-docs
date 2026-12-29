@@ -30,6 +30,7 @@ type Props = { document: DocumentDetail; user: User; people: User[] };
 export function DocumentEditor({ document: initial, user, people }: Props) {
   const router = useRouter();
   const [role, setRole] = useState(initial.role);
+  const [isPublic, setIsPublic] = useState(initial.isPublic);
   const [title, setTitle] = useState(initial.title);
   const savedTitle = useRef(initial.title);
   const [sharing, setSharing] = useState(false);
@@ -77,6 +78,7 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
         const latest = await api<DocumentDetail>(`/documents/${initial.id}`);
         if (!active || isDirty()) return;
         setRole(latest.role);
+        setIsPublic(latest.isPublic);
         if (latest.version > version.current) {
           show(latest);
           void resume(latest.version, false);
@@ -156,6 +158,7 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
             ) : (
               <span className="badge">View only</span>
             )}
+            {isPublic && <span className="badge">Public link</span>}
             {role !== "owner" && <span className="owner">Owned by {initial.ownerName}</span>}
           </div>
         </div>
@@ -197,6 +200,8 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
         <ShareDialog
           documentId={initial.id}
           isOwner={role === "owner"}
+          isPublic={isPublic}
+          onVisibilityChange={setIsPublic}
           user={user}
           people={people}
           onClose={() => setSharing(false)}

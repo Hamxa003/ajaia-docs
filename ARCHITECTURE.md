@@ -21,6 +21,8 @@ Three tables: `users`, `documents` and `document_shares`.
 
 **Access rules in one place.** Routes never check roles. Each service function does, so a new route
 cannot forget to. People without access get a 404, which does not reveal that a document exists.
+Documents are private unless the owner makes them public. Public visitors go through one separate
+read-only function that returns the title, content and owner's name, never the list of collaborators.
 
 **One document format.** Content is stored as editor JSON and checked on the server against the same
 schema the editor uses. Unknown nodes and `javascript:` links are rejected, and no stored HTML is

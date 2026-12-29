@@ -4,22 +4,34 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf } from "@/lib/client";
 import type { Collaborator, ShareRole, User } from "@/lib/types";
 import { Avatar } from "./avatar";
+import { GlobeIcon, LockIcon } from "./icons";
 import { Modal } from "./modal";
 
 type Props = {
   documentId: string;
   isOwner: boolean;
+  isPublic: boolean;
+  onVisibilityChange: (isPublic: boolean) => void;
   user: User;
   people: User[];
   onClose: () => void;
 };
 
-export function ShareDialog({ documentId, isOwner, user, people, onClose }: Props) {
+export function ShareDialog({
+  documentId,
+  isOwner,
+  isPublic,
+  onVisibilityChange,
+  user,
+  people,
+  onClose,
+}: Props) {
   const path = `/documents/${documentId}/shares`;
   const [list, setList] = useState<Collaborator[] | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ShareRole>("editor");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -42,6 +54,29 @@ export function ShareDialog({ documentId, isOwner, user, people, onClose }: Prop
 
   const grant = (target: string, targetRole: ShareRole) =>
     change(api<Collaborator[]>(path, "POST", { email: target, role: targetRole }));
+
+  async function changeVisibility(next: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/documents/${documentId}/visibility`, "PUT", { isPublic: next });
+      onVisibilityChange(next);
+    } catch (cause) {
+      setError(messageOf(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyLink() {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/documents/${documentId}`);
+      setCopied(true);
+    } catch {
+      setError("Couldn't copy the link. Copy it from the address bar instead.");
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -127,8 +162,34 @@ export function ShareDialog({ documentId, isOwner, user, people, onClose }: Prop
           </li>
         ))}
       </ul>
+      <div className="visibility">
+        <span className="visibility-icon">{isPublic ? <GlobeIcon /> : <LockIcon />}</span>
+        <span className="person">
+          <strong>{isPublic ? "Public" : "Private"}</strong>
+          <span>
+            {isPublic
+              ? "Anyone with the link can view, without signing in."
+              : "Only the people listed above can open it."}
+          </span>
+        </span>
+        {isOwner && (
+          <select
+            aria-label="Who can open the link"
+            value={isPublic ? "public" : "private"}
+            disabled={busy}
+            onChange={(event) => changeVisibility(event.target.value === "public")}
+          >
+            <option value="private">Private</option>
+            <option value="public">Public</option>
+          </select>
+        )}
+      </div>
       <div className="modal-actions">
-        <button className="button" onClick={onClose}>
+        <button className="button" onClick={copyLink}>
+          <span aria-live="polite">{copied ? "Link copied" : "Copy link"}</span>
+        </button>
+        <span className="spacer" />
+        <button className="button primary" onClick={onClose}>
           Done
         </button>
       </div>

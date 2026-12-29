@@ -42,6 +42,8 @@ Change Omar to "Can view" and the editor becomes read-only for him within 15 sec
 - Conflict protection: if someone else saved first, you choose which version to keep
 - Import a file as a new document
 - Share by email as viewer or editor, change the role, remove access
+- Documents are private by default. The owner can make one public in the Share dialog, and then anyone
+  with the link can view it without signing in
 
 **Supported imports:** `.txt`, `.md` and `.docx`, up to 4 MB, text files in UTF-8. Images are
 dropped and tables become plain text; the app says so when it happens. The original file is not kept.
@@ -71,6 +73,8 @@ from `DATABASE_URL`, or with `SESSION_SECRET` if you set one.
 ## Known limits
 
 - Sign-in is simulated: anyone with the URL can use any demo account. Do not store real documents.
+- A public link is the document's normal address. Making the document private stops it working for
+  everyone else; making it public again brings back the same link.
 - Other people's changes appear on focus or within 15 seconds, not live.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [AI_WORKFLOW.md](AI_WORKFLOW.md) and [PLAN.md](PLAN.md).

@@ -2,11 +2,18 @@ import type { JSONContent } from "@tiptap/core";
 import { EMPTY_DOCUMENT } from "./content";
 import type { Db } from "./db";
 import { AppError, notFound } from "./errors";
-import type { Collaborator, DocumentDetail, DocumentSummary, Role, ShareRole } from "./types";
+import type {
+  Collaborator,
+  DocumentDetail,
+  DocumentSummary,
+  PublicDocumentDetail,
+  Role,
+  ShareRole,
+} from "./types";
 
 /*
  * Every access rule lives in this file. Callers pass the signed-in user's id and
- * never check roles themselves.
+ * never check roles themselves. getPublicDocument is the only function open to everyone.
  */
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -36,6 +43,7 @@ async function requireRole(db: Db, userId: string, documentId: string, allowed: 
 export async function listDocuments(db: Db, userId: string): Promise<DocumentSummary[]> {
   const rows = await db.query<Omit<DocumentSummary, "updatedAt"> & { updatedAt: Date }>(
     `SELECT d.id, d.title, d.updated_at AS "updatedAt", o.name AS "ownerName",
+            d.is_public AS "isPublic",
             CASE WHEN d.owner_id = $1 THEN 'owner' ELSE s.role END AS role,
             (SELECT count(*)::int FROM document_shares c WHERE c.document_id = d.id) AS "shareCount"
        FROM documents d
@@ -73,6 +81,7 @@ export async function getDocument(
   const role = await requireRole(db, userId, documentId, ["owner", "editor", "viewer"]);
   const [row] = await db.query<Omit<DocumentDetail, "updatedAt" | "role"> & { updatedAt: Date }>(
     `SELECT d.id, d.title, d.content, d.version, d.updated_at AS "updatedAt",
+            d.is_public AS "isPublic",
             o.name AS "ownerName", e.name AS "updatedByName"
        FROM documents d
        JOIN users o ON o.id = d.owner_id
@@ -82,6 +91,30 @@ export async function getDocument(
   );
   if (!row) throw notFound();
   return { ...row, role, updatedAt: new Date(row.updatedAt).toISOString() };
+}
+
+/** For anyone with the link, signed in or not. A private document looks like a missing one. */
+export async function getPublicDocument(db: Db, documentId: string): Promise<PublicDocumentDetail> {
+  if (!UUID.test(documentId)) throw notFound();
+  const [row] = await db.query<PublicDocumentDetail>(
+    `SELECT d.title, d.content, o.name AS "ownerName"
+       FROM documents d JOIN users o ON o.id = d.owner_id
+      WHERE d.id = $1 AND d.is_public`,
+    [documentId],
+  );
+  if (!row) throw notFound();
+  return row;
+}
+
+/** Leaves the version alone, so it never conflicts with someone who is editing. */
+export async function setVisibility(
+  db: Db,
+  userId: string,
+  documentId: string,
+  isPublic: boolean,
+) {
+  await requireRole(db, userId, documentId, ["owner"]);
+  await db.query("UPDATE documents SET is_public = $2 WHERE id = $1", [documentId, isPublic]);
 }
 
 /**

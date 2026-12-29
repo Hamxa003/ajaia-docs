@@ -57,7 +57,7 @@ Services lib/documents.ts   every access rule lives here
 Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in production
 ```
 
-**Tables:** `users`, `documents` (owner, title, content jsonb, version),
+**Tables:** `users`, `documents` (owner, title, content jsonb, version, is_public),
 `document_shares` (document, user, role).
 
 | Method and path | Who | Purpose |
@@ -70,6 +70,7 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 | DELETE `/api/documents/:id` | owner | Delete |
 | GET, POST `/api/documents/:id/shares` | read: anyone with access; write: owner | List, grant or change role |
 | DELETE `/api/documents/:id/shares/:userId` | owner | Revoke |
+| PUT `/api/documents/:id/visibility` | owner | Make public or private |
 
 ## Decisions
 
@@ -86,10 +87,11 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 | D9 | Stretch item: viewer and editor roles only | Extends the sharing core instead of adding a new surface | Comments, history, PDF export |
 | D10 | Hosting must cost nothing: Vercel Hobby plus a free hosted Postgres (Neon) | Zero running cost, and reviewers must not pay | MongoDB Atlas free tier is the **fallback** if free Postgres is unavailable. Not first choice: sharing is relational, and it means rewriting `lib/db.ts`, `lib/schema.ts` and `lib/documents.ts` |
 | D11 | Created and imported documents are rows in `documents`; uploaded files are converted and not kept | One store to back up, no file storage needed | Object storage for originals |
+| D12 | Private by default; a public document opens read-only at its normal address, without sign-in | One link to share whoever it goes to; ids are random and cannot be guessed | Separate secret link per document: can be replaced if leaked, but is a second address to explain |
 
 ## Deliberately not built
 
-Live cursors, comments, version history, images and tables, folders, search, link sharing,
+Live cursors, comments, version history, images and tables, folders, search,
 email invites, real passwords.
 
 ## Progress log

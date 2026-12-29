@@ -13,6 +13,8 @@ export type DocumentSummary = {
   role: Role;
   /** How many people other than the owner have access. */
   shareCount: number;
+  /** Anyone with the link can view it, without signing in. */
+  isPublic: boolean;
 };
 
 export type DocumentDetail = {
@@ -25,6 +27,11 @@ export type DocumentDetail = {
   updatedByName: string;
   ownerName: string;
   role: Role;
+  /** Anyone with the link can view it, without signing in. */
+  isPublic: boolean;
 };
+
+/** All that a visitor with only the public link gets to see. */
+export type PublicDocumentDetail = Pick<DocumentDetail, "title" | "content" | "ownerName">;
 
 export type Collaborator = User & { role: Role };

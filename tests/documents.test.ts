@@ -4,8 +4,10 @@ import {
   createDocument,
   deleteDocument,
   getDocument,
+  getPublicDocument,
   listCollaborators,
   listDocuments,
+  setVisibility,
   shareDocument,
   unshareDocument,
   updateDocument,
@@ -99,6 +101,40 @@ describe("access", () => {
     await deleteDocument(db, "maya", id);
     await expect(getDocument(db, "omar", id)).rejects.toMatchObject({ status: 404 });
     await expect(getDocument(db, "maya", "not-a-uuid")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("public link", () => {
+  const hidden = { status: 404 };
+
+  it("is off for new documents", async () => {
+    expect(await getDocument(db, "maya", id)).toMatchObject({ isPublic: false });
+    await expect(getPublicDocument(db, id)).rejects.toMatchObject(hidden);
+    await expect(getPublicDocument(db, "not-a-uuid")).rejects.toMatchObject(hidden);
+  });
+
+  it("lets anyone read, and nothing more, until it is turned off", async () => {
+    await updateDocument(db, "maya", id, { version: 1, content });
+    await setVisibility(db, "maya", id, true);
+    expect(await getPublicDocument(db, id)).toEqual({
+      title: "Draft",
+      content,
+      ownerName: "Maya Chen",
+    });
+    await expect(listCollaborators(db, "omar", id)).rejects.toMatchObject(hidden);
+    await expect(updateDocument(db, "omar", id, { version: 2, title: "x" })).rejects.toMatchObject(hidden);
+    expect((await listDocuments(db, "omar")).map((d) => d.id)).not.toContain(id);
+
+    await setVisibility(db, "maya", id, false);
+    await expect(getPublicDocument(db, id)).rejects.toMatchObject(hidden);
+  });
+
+  it("can only be changed by the owner, and does not disturb editing", async () => {
+    await share("omar@example.com", "editor");
+    await expect(setVisibility(db, "omar", id, true)).rejects.toMatchObject({ status: 403 });
+    await expect(setVisibility(db, "priya", id, true)).rejects.toMatchObject(hidden);
+    await setVisibility(db, "maya", id, true);
+    await updateDocument(db, "omar", id, { version: 1, title: "Still saves" });
   });
 });
 
