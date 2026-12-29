@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Query } from "./db";
+import { hashPassword } from "./password";
 
 export const SCHEMA_SQL = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -7,6 +8,8 @@ export const SCHEMA_SQL = [
      name  text NOT NULL,
      email text NOT NULL UNIQUE
    )`,
+  // Added after the first release. Someone without a password cannot sign in.
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text`,
   `CREATE TABLE IF NOT EXISTS documents (
      id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
      owner_id   text NOT NULL REFERENCES users(id),
@@ -53,11 +56,15 @@ export const BACKFILL_VERSIONS_SQL = `
      SELECT 1 FROM document_versions v WHERE v.document_id = d.id AND v.version = d.version)
   ON CONFLICT DO NOTHING`;
 
+/** Public on purpose, and listed in the README: the demo accounts are for trying the app. */
+export const DEMO_PASSWORD = "ajaia-demo-2026";
+
 const USERS = [
   ["maya", "Maya Chen", "maya@example.com"],
   ["omar", "Omar Haddad", "omar@example.com"],
   ["priya", "Priya Nair", "priya@example.com"],
 ];
+export const DEMO_USER_IDS = USERS.map(([id]) => id);
 
 const text = (value: string, ...marks: string[]): JSONContent => ({
   type: "text",
@@ -109,4 +116,18 @@ export async function seed(query: Query) {
      VALUES ($1, 'omar', 'editor'), ($1, 'priya', 'viewer')`,
     [doc.id],
   );
+}
+
+/** Demo accounts used to have no password. Gives one to any that still lack it. */
+export async function setDemoPasswords(query: Query) {
+  const users = await query<{ id: string }>(
+    "SELECT id FROM users WHERE password_hash IS NULL AND id = ANY($1::text[])",
+    [DEMO_USER_IDS],
+  );
+  for (const { id } of users) {
+    await query("UPDATE users SET password_hash = $2 WHERE id = $1", [
+      id,
+      await hashPassword(DEMO_PASSWORD),
+    ]);
+  }
 }

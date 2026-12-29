@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { EMPTY_DOCUMENT } from "./content";
 import type { Db, Query } from "./db";
 import { AppError, notFound } from "./errors";
+import { DEMO_USER_IDS } from "./schema";
 import type {
   Collaborator,
   DocumentDetail,
@@ -343,7 +344,7 @@ function decodeCursor(cursor: string): [string, string] {
   throw new AppError(400, "The cursor is not valid.");
 }
 
-/** People without access yet, by name. */
+/** People without access yet, by name. Demo accounts are left out, but can be shared with by email. */
 export async function listPeopleToShareWith(
   db: Db,
   userId: string,
@@ -357,13 +358,14 @@ export async function listPeopleToShareWith(
     `SELECT u.id, u.name, u.email
        FROM users u
       WHERE u.id <> $2
+        AND u.id <> ALL($7::text[])
         AND NOT EXISTS (
           SELECT 1 FROM document_shares s WHERE s.document_id = $1 AND s.user_id = u.id)
         AND (strpos(lower(u.name), lower($3)) > 0 OR strpos(lower(u.email), lower($3)) > 0)
         AND ($4::text IS NULL OR (u.name, u.id) > ($4::text, $5::text))
       ORDER BY u.name, u.id
       LIMIT $6`,
-    [documentId, userId, input.search ?? "", name, id, input.limit + 1],
+    [documentId, userId, input.search ?? "", name, id, input.limit + 1, DEMO_USER_IDS],
   );
   const people = rows.slice(0, input.limit);
   const more = rows.length > input.limit;

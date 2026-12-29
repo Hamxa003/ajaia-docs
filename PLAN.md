@@ -57,13 +57,14 @@ Services lib/documents.ts   every access rule lives here
 Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in production
 ```
 
-**Tables:** `users`, `documents` (owner, title, content jsonb, version, is_public),
+**Tables:** `users` (name, email, password_hash), `documents` (owner, title, content jsonb, version, is_public),
 `document_shares` (document, user, role), `document_versions` (document, version, title, content,
 saved_by, restored_from).
 
 | Method and path | Who | Purpose |
 |---|---|---|
-| POST, DELETE `/api/session` | anyone | Sign in as a demo user, sign out |
+| POST, DELETE `/api/session` | anyone | Sign in with email and password, sign out |
+| POST `/api/users` | anyone | Register and sign in |
 | POST `/api/documents` | signed in | Create |
 | POST `/api/documents/import` | signed in | File to new document |
 | GET `/api/documents/:id` | anyone with access | Read |
@@ -96,11 +97,12 @@ saved_by, restored_from).
 | D12 | Private by default; a public document opens read-only at its normal address, without sign-in | One link to share whoever it goes to; ids are random and cannot be guessed | Separate secret link per document: can be replaced if leaked, but is a second address to explain |
 | D13 | Page numbers for documents, a cursor for the people picker | Pages let you jump and show a total; a scrolling list must not repeat or skip people when someone is added | One style for both |
 | D14 | History keeps full copies, one entry per person per five minutes; restoring adds a version | Simple to read and restore, a short list, and a restore can be undone | An entry per autosave: unusable list. Diffs: more code for storage that is not yet a problem |
+| D15 | Email and password accounts, replacing the one-click sign-in of D5; passwords hashed with Node's scrypt | Real accounts with no new dependency or outside service; the demo users keep their documents | Auth provider: another service to set up for reviewers |
 
 ## Deliberately not built
 
 Live cursors, comments, images and tables, folders, search,
-email invites, real passwords.
+email invites, email verification, password reset.
 
 ## Progress log
 

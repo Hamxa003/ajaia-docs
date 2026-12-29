@@ -7,6 +7,7 @@ One Next.js app in TypeScript, backed by Postgres.
 - `components/`: dashboard, editor, share dialog, and the autosave hook
 - `app/api/`: thin routes that authenticate, validate input and call a service
 - `lib/documents.ts`: all document SQL and every access rule
+- `lib/accounts.ts`: registration and sign-in; `lib/password.ts` hashes passwords with scrypt
 - `lib/import.ts`: file to HTML to editor JSON
 - `lib/editor-extensions.ts`: the document format, shared by browser, server and import
 - `lib/db.ts`: hosted Postgres when `DATABASE_URL` is set, embedded Postgres otherwise
@@ -42,7 +43,7 @@ while tests and production still use the same SQL.
 | Choice | Cost |
 |---|---|
 | Version check instead of real-time merging | People typing at the same time will see conflicts |
-| Seeded accounts without passwords | Not safe for real data |
+| Own email and password sign-in | No email verification, password reset or rate limiting yet |
 | Polling every 15 seconds | Not live, and one small query per open tab |
 | Schema created at startup | Fine for one version; needs real migrations after that |
 | Full copy of the document per history entry, never trimmed | Storage grows with editing; large busy documents would need a limit |
@@ -50,6 +51,6 @@ while tests and production still use the same SQL.
 
 ## Next 2-4 hours
 
-1. Real sign-in, replacing `lib/session.ts` only
+1. Rate limiting for sign-in, then email verification and password reset
 2. An end-to-end browser test of the share and conflict flows
 3. Presence ("Omar is editing"), then Yjs if simultaneous editing proves common

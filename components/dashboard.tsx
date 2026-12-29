@@ -95,7 +95,7 @@ export function Dashboard({ user, list }: { user: User; list: DocumentPage }) {
         <Avatar name={user.name} />
         <span className="account-name">{user.name}</span>
         <button className="button quiet" onClick={signOut}>
-          Switch account
+          Sign out
         </button>
       </header>
       <main className="dashboard">

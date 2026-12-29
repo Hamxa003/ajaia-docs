@@ -13,10 +13,10 @@
 | Live URL | https://ajaia-docs-lime-chi.vercel.app | Deployed |
 | Walkthrough video | `VIDEO_URL.txt` | **To do** |
 
-**Test accounts:** Maya, Omar and Priya, chosen on the sign-in page. No passwords. The README has a
-short script for reviewing sharing.
+**Test accounts:** Maya, Omar and Priya; emails and password are in the README, or register a new
+account. The README also has a short script for reviewing sharing.
 
-**Working:** create, rename, edit, autosave, reopen, delete, import, share, change role, revoke.
+**Working:** register, sign in, create, rename, edit, autosave, reopen, delete, import, share, change role, revoke.
 
-**Incomplete by design:** real sign-in, live cursors, images and tables. The architecture note lists
+**Incomplete by design:** email verification, password reset, live cursors, images and tables. The architecture note lists
 what comes next.

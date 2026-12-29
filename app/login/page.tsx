@@ -1,20 +1,17 @@
-import { AccountPicker } from "@/components/account-picker";
-import { getDb } from "@/lib/db";
-import type { User } from "@/lib/types";
-
-export const dynamic = "force-dynamic";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AuthForm } from "@/components/auth-form";
+import { getUser } from "@/lib/session";
 
 export default async function LoginPage() {
-  const db = await getDb();
-  const users = await db.query<User>("SELECT id, name, email FROM users ORDER BY name");
+  if (await getUser()) redirect("/");
   return (
     <main className="login">
-      <h1>Ajaia Docs</h1>
+      <h1>Sign in to Ajaia Docs</h1>
+      <AuthForm mode="login" />
       <p className="muted">
-        Choose a demo account. There are no passwords. To see sharing from both sides, sign in as
-        someone else in a private window.
+        New here? <Link href="/register">Create an account</Link>
       </p>
-      <AccountPicker users={users} />
     </main>
   );
 }

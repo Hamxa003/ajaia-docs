@@ -316,7 +316,13 @@ describe("people to share with", () => {
     await share("b1@test.example", "viewer");
     expect((await get(null, "b1@")).people).toEqual([]);
     expect((await get(null, "MAYA")).people).toEqual([]);
-    expect((await get(null, "OMAR")).people.map((u) => u.id)).toEqual(["omar"]);
+    expect((await get(null, "C1@")).people.map((u) => u.id)).toEqual(["t-c1"]);
+  });
+
+  it("leaves out demo accounts, which can still be shared with by email", async () => {
+    expect((await get(null, "omar")).people).toEqual([]);
+    await share("omar@example.com", "viewer");
+    expect((await getDocument(db, "omar", id)).role).toBe("viewer");
   });
 
   it("is for the owner only, and rejects a broken cursor", async () => {

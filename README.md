@@ -7,7 +7,7 @@ view or edit access.
 
 ## Run it locally
 
-Needs Node 20.9 or newer. No database or accounts to set up.
+Needs Node 20.9 or newer. No database to set up.
 
 ```bash
 npm install
@@ -22,7 +22,7 @@ while the app is stopped to go back to the starting data.
 
 ## Demo accounts
 
-Choose one on the sign-in page. There are no passwords.
+Create your own account from the sign-in page, or use one of these. Their password is `ajaia-demo-2026`.
 
 | Account | Starting access to "Pilot launch plan" |
 |---|---|
@@ -36,6 +36,7 @@ Change Omar to "Can view" and the editor becomes read-only for him within 15 sec
 
 ## What it does
 
+- Register with a name, email and password, then sign in with the email and password
 - Create, rename, edit, reopen and delete documents
 - Bold, italic, underline, three heading levels, bulleted and numbered lists, undo and redo
 - One list of your own and shared documents, newest first, with a choice of page size
@@ -75,7 +76,10 @@ from `DATABASE_URL`, or with `SESSION_SECRET` if you set one.
 
 ## Known limits
 
-- Sign-in is simulated: anyone with the URL can use any demo account. Do not store real documents.
+- The demo accounts' password is public, so do not keep or share real documents with them.
+- Email addresses are not verified, there is no password reset, and sign-in attempts are not rate limited.
+- Anyone who registers can find other people's names and emails through the Share dialog. Demo accounts
+  are not listed there; share with them by typing the full email.
 - A public link is the document's normal address. Making the document private stops it working for
   everyone else; making it public again brings back the same link.
 - Version history combines one person's saves within five minutes into one entry, and is never trimmed.

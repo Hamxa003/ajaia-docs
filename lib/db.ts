@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { BACKFILL_VERSIONS_SQL, SCHEMA_SQL, seed } from "./schema";
+import { BACKFILL_VERSIONS_SQL, SCHEMA_SQL, seed, setDemoPasswords } from "./schema";
 
 export type Row = Record<string, unknown>;
 export type Query = <T = Row>(sql: string, params?: unknown[]) => Promise<T[]>;
@@ -53,6 +53,7 @@ export async function migrate(db: Db) {
     await query("SELECT pg_advisory_xact_lock(727274)");
     for (const statement of SCHEMA_SQL) await query(statement);
     await seed(query);
+    await setDemoPasswords(query);
     await query(BACKFILL_VERSIONS_SQL);
   });
 }
