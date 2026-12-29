@@ -1,7 +1,5 @@
 # Walkthrough script (about 5 minutes)
 
-Record the local app, or the live site once live editing is deployed there.
-
 Have two windows open: Maya in a normal one, Omar in a private one. Sign both in first (README has the password).
 
 1. **0:00 Intro.** "A small document editor. I went deep on editing, saving and access control, and

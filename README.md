@@ -7,8 +7,7 @@ view or edit access.
 
 **Walkthrough video:** https://www.loom.com/share/8332034c49154e90bc5489715894d8fb
 
-The live site is deployed from `main`. Live editing is finished in this source but not deployed there yet;
-run the app locally to try it. Screenshots of the current app are in [screenshots/](screenshots/).
+The live site is deployed from `main`. Screenshots of the current app are in [screenshots/](screenshots/).
 
 ## Run it locally
 

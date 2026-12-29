@@ -27,7 +27,7 @@ teammate as viewer or editor, and trust that nothing is silently lost. Depth goe
 | 9 | One paginated document list, paged user picker | added later | [x] |
 | 10 | Version history with preview and restore | added later | [x] |
 | 11 | Email and password accounts | added later | [x] |
-| 12 | Live editing with Yjs | added later | [x] built and tested, [ ] deployed |
+| 12 | Live editing with Yjs | added later | [x] |
 
 ### Cut order if time runs short
 1. Viewer/editor roles collapse to "shared = can edit"
@@ -47,7 +47,7 @@ Never cut: persistence, server-side access checks, the test for them, deployment
 - [x] Meaningful automated test
 - [x] README, architecture note, AI note, SUBMISSION.md
 - [x] Live URL
-- [ ] Live editing on the live URL
+- [x] Live editing on the live URL
 - [x] Walkthrough video, Drive upload
 
 Beyond the first scope:
@@ -141,11 +141,11 @@ email invites, sign-in rate limiting, email verification, password reset.
 - Phase 12: the version check and its "Replace with mine" choice were removed in favour of merging. Plain Yjs
   dropped text typed in a block that someone else turned into a heading or list, so the server now puts it back.
 - 2026-12-29: 74 of 74 tests, type check and production build pass. Screenshots retaken from the production
-  build, including two people typing at the same moment. Live editing is on the `live-collaboration` branch and
-  is not on the live site yet.
-- 2026-12-29: walkthrough video recorded, and the project zip shared on Google Drive.
+  build, including two people typing at the same moment.
+- 2026-12-29: walkthrough video recorded, and the project shared as a Google Drive folder.
+- 2026-12-29: live editing merged into `main` and deployed. Checked on the live site with two windows typing
+  in one document at once: both texts were kept.
 
 ## Waiting on the owner
 
-1. Approve merging `live-collaboration` into `main`, which deploys live editing.
-2. Read `AI_WORKFLOW.md` and correct anything that doesn't match your own account.
+1. Read `AI_WORKFLOW.md` and correct anything that doesn't match your own account.
