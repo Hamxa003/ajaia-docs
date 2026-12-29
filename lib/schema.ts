@@ -1,0 +1,87 @@
+import type { JSONContent } from "@tiptap/core";
+import type { Query } from "./db";
+
+export const SCHEMA_SQL = [
+  `CREATE TABLE IF NOT EXISTS users (
+     id    text PRIMARY KEY,
+     name  text NOT NULL,
+     email text NOT NULL UNIQUE
+   )`,
+  `CREATE TABLE IF NOT EXISTS documents (
+     id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     owner_id   text NOT NULL REFERENCES users(id),
+     title      text NOT NULL,
+     content    jsonb NOT NULL,
+     version    integer NOT NULL DEFAULT 1,
+     updated_by text NOT NULL REFERENCES users(id),
+     created_at timestamptz NOT NULL DEFAULT now(),
+     updated_at timestamptz NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS document_shares (
+     document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+     user_id     text NOT NULL REFERENCES users(id),
+     role        text NOT NULL CHECK (role IN ('viewer', 'editor')),
+     created_at  timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (document_id, user_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS documents_owner_idx ON documents (owner_id)`,
+  `CREATE INDEX IF NOT EXISTS document_shares_user_idx ON document_shares (user_id)`,
+];
+
+const USERS = [
+  ["maya", "Maya Chen", "maya@example.com"],
+  ["omar", "Omar Haddad", "omar@example.com"],
+  ["priya", "Priya Nair", "priya@example.com"],
+];
+
+const text = (value: string, ...marks: string[]): JSONContent => ({
+  type: "text",
+  text: value,
+  ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}),
+});
+const paragraph = (...content: JSONContent[]): JSONContent => ({ type: "paragraph", content });
+const heading = (value: string): JSONContent => ({
+  type: "heading",
+  attrs: { level: 2 },
+  content: [text(value)],
+});
+const bullets = (...items: string[]): JSONContent => ({
+  type: "bulletList",
+  content: items.map((item) => ({ type: "listItem", content: [paragraph(text(item))] })),
+});
+
+const LAUNCH_PLAN: JSONContent = {
+  type: "doc",
+  content: [
+    paragraph(
+      text("Owned by Maya. "),
+      text("Omar can edit", "bold"),
+      text(" and "),
+      text("Priya can only view", "italic"),
+      text("."),
+    ),
+    heading("Before launch"),
+    bullets("Agree on the pilot team", "Write the help page", "Test import with real files"),
+    heading("Open questions"),
+    paragraph(text("Who signs off on the final copy?")),
+  ],
+};
+
+/** Adds the demo accounts and one shared document, on an empty database only. */
+export async function seed(query: Query) {
+  const [{ count }] = await query<{ count: number }>("SELECT count(*)::int AS count FROM users");
+  if (count > 0) return;
+  for (const user of USERS) {
+    await query("INSERT INTO users (id, name, email) VALUES ($1, $2, $3)", user);
+  }
+  const [doc] = await query<{ id: string }>(
+    `INSERT INTO documents (owner_id, title, content, updated_by)
+     VALUES ('maya', 'Pilot launch plan', $1::jsonb, 'maya') RETURNING id`,
+    [JSON.stringify(LAUNCH_PLAN)],
+  );
+  await query(
+    `INSERT INTO document_shares (document_id, user_id, role)
+     VALUES ($1, 'omar', 'editor'), ($1, 'priya', 'viewer')`,
+    [doc.id],
+  );
+}
