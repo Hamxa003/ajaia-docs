@@ -19,7 +19,7 @@ teammate as viewer or editor, and trust that nothing is silently lost. Depth goe
 | 2 | Frontend: sign-in, dashboard, editor, share dialog | 50 min | [x] |
 | 3 | Automated tests | 20 min | [x] |
 | 4 | Browser verification and fixes | 20 min | [x] |
-| 5 | Deployment | 15 min | [!] |
+| 5 | Deployment | 15 min | [x] |
 | 6 | README, architecture note, AI note, SUBMISSION | 15 min | [x] |
 | 7 | Walkthrough video, Drive folder | 15 min | [!] |
 
@@ -40,7 +40,7 @@ Never cut: persistence, server-side access checks, the test for them, deployment
 - [x] Validation and error handling
 - [x] Meaningful automated test
 - [x] README, architecture note, AI note, SUBMISSION.md
-- [ ] Live URL
+- [x] Live URL
 - [ ] Walkthrough video, Drive folder
 
 ## Implementation path
@@ -101,11 +101,14 @@ email invites, real passwords.
   mine" saved the text but not the title shown on screen. Production build checked against a real
   Postgres server (temporary database, since removed).
 - Phase 6: documents, screenshots and video script written.
+- Phase 5: published at https://github.com/Hamxa003/ajaia-docs and deployed to
+  https://ajaia-docs-lime-chi.vercel.app with a free Neon database. Pushing to `main` redeploys.
+  Imports, sharing, roles, conflicts and session checks were re-tested on the live site.
+- The session key is now derived from `DATABASE_URL` when `SESSION_SECRET` is not set, which removes
+  a manual deployment step.
 
 ## Waiting on the owner
 
-1. Run `vercel login`, and create a free Neon Postgres database.
-2. Deploy, then add the URL to `SUBMISSION.md` and re-test sharing on the live site.
-3. Record the video (`VIDEO_SCRIPT.md`) and put the link in `VIDEO_URL.txt`.
-4. Read `AI_WORKFLOW.md` and correct anything that doesn't match your own account.
-5. Upload everything to one Google Drive folder, without `node_modules`, `.next` and `.data`.
+1. Record the video (`VIDEO_SCRIPT.md`) and put the link in `VIDEO_URL.txt`.
+2. Read `AI_WORKFLOW.md` and correct anything that doesn't match your own account.
+3. Upload everything to one Google Drive folder, without `node_modules`, `.next` and `.data`.
