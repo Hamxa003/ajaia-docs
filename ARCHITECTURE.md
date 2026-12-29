@@ -4,16 +4,28 @@
 
 One Next.js app in TypeScript, backed by Postgres.
 
-- `components/`: dashboard, editor, share dialog, and the live editing hook
+- `components/`: sign-in forms, dashboard, editor, share and history dialogs, and the live editing hook
+  (`use-live-document.ts`)
 - `app/api/`: thin routes that authenticate, validate input and call a service
 - `lib/documents.ts`: all document SQL and every access rule
 - `lib/merge.ts`: merges people's edits with Yjs; `lib/ydoc.ts` is the part shared with the browser
 - `lib/accounts.ts`: registration and sign-in; `lib/password.ts` hashes passwords with scrypt
+- `lib/session-token.ts`: signed session cookie, valid for seven days
 - `lib/import.ts`: file to HTML to editor JSON
 - `lib/editor-extensions.ts`: the document format, shared by browser, server and import
 - `lib/db.ts`: hosted Postgres when `DATABASE_URL` is set, embedded Postgres otherwise
 
 Four tables: `users`, `documents`, `document_shares` and `document_versions`.
+
+How an edit travels:
+
+```
+Browser A  types -> Yjs edit, queued
+   |  POST /api/documents/:id/sync   (0.4 s after typing starts)
+Server     check role -> lock row -> merge -> validate -> save document and history
+   |  the reply carries the edits A is missing
+Browser B  asks every 1 s while anyone is typing, every 3 s when idle -> receives A's edit
+```
 
 ## What I prioritised
 

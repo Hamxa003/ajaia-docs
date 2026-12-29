@@ -5,6 +5,11 @@ view or edit access.
 
 **Live:** https://ajaia-docs-lime-chi.vercel.app
 
+**Walkthrough video:** https://www.loom.com/share/8332034c49154e90bc5489715894d8fb
+
+The live site is deployed from `main`. Live editing is finished in this source but not deployed there yet;
+run the app locally to try it. Screenshots of the current app are in [screenshots/](screenshots/).
+
 ## Run it locally
 
 Needs Node 20.9 or newer. No database to set up.
@@ -33,6 +38,9 @@ Create your own account from the sign-in page, or use one of these. Their passwo
 **To review sharing:** sign in as Maya, create a document, click **Share** and enter
 `omar@example.com`. In a private window, sign in as Omar. The document is in his list, marked "Can edit".
 Change Omar to "Can view" and the editor becomes read-only for him within a few seconds.
+
+**To review live editing:** with Omar set to "Can edit", open the same document in both windows and type in
+both at once. Both people's text appears in both windows.
 
 ## What it does
 
@@ -63,7 +71,8 @@ npm test
 npm run typecheck
 ```
 
-Tests run the real SQL and access rules against an in-memory Postgres.
+Tests run the real SQL and access rules against an in-memory Postgres. The live editing tests simulate
+several open tabs editing at the same moment, including random edits.
 
 ## Deploy to Vercel
 

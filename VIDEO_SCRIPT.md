@@ -1,4 +1,6 @@
-# Walkthrough script (about 4 minutes)
+# Walkthrough script (about 5 minutes)
+
+Record the local app, or the live site once live editing is deployed there.
 
 Have two windows open: Maya in a normal one, Omar in a private one. Sign both in first (README has the password).
 
@@ -12,7 +14,11 @@ Have two windows open: Maya in a normal one, Omar in a private one. Sign both in
 5. **2:05 Change access.** Set Omar to "Can view". His editor becomes read-only within a few seconds.
 6. **2:30 Live editing.** Set him back to editor, wait for his toolbar, then type in both windows at
    the same moment. Both texts appear in both windows. "Nobody's changes are thrown away."
-7. **3:00 Decisions.** Access rules in one file; one schema for browser, server and import; the same
+7. **3:00 Version history.** As Maya, click the clock icon, preview the original and restore it. "Restoring adds a
+   new version, so this can be undone too."
+8. **3:25 Public link.** In Share, switch to Public and copy the link. Open it in a third browser where nobody is
+   signed in: read-only, no account needed.
+9. **3:45 Decisions.** Access rules in one file; one schema for browser, server and import; the same
    Postgres SQL locally and in production.
-8. **3:25 Left out.** Email verification, password reset, live cursors, version history, images and tables, and why.
-9. **3:40 AI.** What Claude Code did, what you changed, and the title bug found by browser testing.
+10. **4:15 Left out.** Email verification, password reset, live cursors, comments, images and tables, and why.
+11. **4:30 AI.** What Claude Code did, what you changed, and the text that plain Yjs lost until the server put it back.
