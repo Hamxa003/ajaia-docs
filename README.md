@@ -31,13 +31,14 @@ Choose one on the sign-in page. There are no passwords.
 | Priya Nair, priya@example.com | Can view |
 
 **To review sharing:** sign in as Maya, create a document, click **Share** and enter
-`omar@example.com`. In a private window, sign in as Omar. The document is under "Shared with you".
+`omar@example.com`. In a private window, sign in as Omar. The document is in his list, marked "Can edit".
 Change Omar to "Can view" and the editor becomes read-only for him within 15 seconds.
 
 ## What it does
 
 - Create, rename, edit, reopen and delete documents
 - Bold, italic, underline, three heading levels, bulleted and numbered lists, undo and redo
+- One list of your own and shared documents, newest first, with a choice of page size
 - Autosave, with a visible status and a warning before leaving with unsaved work
 - Conflict protection: if someone else saved first, you choose which version to keep
 - Import a file as a new document

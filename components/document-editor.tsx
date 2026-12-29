@@ -25,9 +25,9 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   blocked: "Not saved",
 };
 
-type Props = { document: DocumentDetail; user: User; people: User[] };
+type Props = { document: DocumentDetail; user: User };
 
-export function DocumentEditor({ document: initial, user, people }: Props) {
+export function DocumentEditor({ document: initial, user }: Props) {
   const router = useRouter();
   const [role, setRole] = useState(initial.role);
   const [isPublic, setIsPublic] = useState(initial.isPublic);
@@ -203,7 +203,6 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
           isPublic={isPublic}
           onVisibilityChange={setIsPublic}
           user={user}
-          people={people}
           onClose={() => setSharing(false)}
         />
       )}

@@ -5,10 +5,13 @@ import { AppError, notFound } from "./errors";
 import type {
   Collaborator,
   DocumentDetail,
+  DocumentPage,
   DocumentSummary,
+  PeoplePage,
   PublicDocumentDetail,
   Role,
   ShareRole,
+  User,
 } from "./types";
 
 /*
@@ -40,20 +43,40 @@ async function requireRole(db: Db, userId: string, documentId: string, allowed: 
   return row.role;
 }
 
-export async function listDocuments(db: Db, userId: string): Promise<DocumentSummary[]> {
-  const rows = await db.query<Omit<DocumentSummary, "updatedAt"> & { updatedAt: Date }>(
-    `SELECT d.id, d.title, d.updated_at AS "updatedAt", o.name AS "ownerName",
-            d.is_public AS "isPublic",
-            CASE WHEN d.owner_id = $1 THEN 'owner' ELSE s.role END AS role,
-            (SELECT count(*)::int FROM document_shares c WHERE c.document_id = d.id) AS "shareCount"
-       FROM documents d
-       JOIN users o ON o.id = d.owner_id
+/** Everything the person owns or has been given access to, newest first. */
+export async function listDocuments(
+  db: Db,
+  userId: string,
+  input: { page: number; pageSize: number },
+): Promise<DocumentPage> {
+  const visible = `documents d
        LEFT JOIN document_shares s ON s.document_id = d.id AND s.user_id = $1
-      WHERE d.owner_id = $1 OR s.user_id IS NOT NULL
-      ORDER BY d.updated_at DESC`,
+       JOIN users o ON o.id = d.owner_id
+      WHERE d.owner_id = $1 OR s.user_id IS NOT NULL`;
+  const [{ total }] = await db.query<{ total: number }>(
+    `SELECT count(*)::int AS total FROM ${visible}`,
     [userId],
   );
-  return rows.map((row) => ({ ...row, updatedAt: new Date(row.updatedAt).toISOString() }));
+  // Deleting the only document on the last page would otherwise leave an empty page.
+  const page = Math.min(input.page, Math.max(1, Math.ceil(total / input.pageSize)));
+  const rows = await db.query<
+    Omit<DocumentSummary, "createdAt" | "updatedAt"> & { createdAt: Date; updatedAt: Date }
+  >(
+    `SELECT d.id, d.title, d.created_at AS "createdAt", d.updated_at AS "updatedAt",
+            o.name AS "ownerName", d.is_public AS "isPublic",
+            CASE WHEN d.owner_id = $1 THEN 'owner' ELSE s.role END AS role,
+            (SELECT count(*)::int FROM document_shares c WHERE c.document_id = d.id) AS "shareCount"
+       FROM ${visible}
+      ORDER BY d.created_at DESC, d.id DESC
+      LIMIT $2 OFFSET $3`,
+    [userId, input.pageSize, (page - 1) * input.pageSize],
+  );
+  const documents = rows.map((row) => ({
+    ...row,
+    createdAt: new Date(row.createdAt).toISOString(),
+    updatedAt: new Date(row.updatedAt).toISOString(),
+  }));
+  return { documents, page, pageSize: input.pageSize, total };
 }
 
 export async function createDocument(
@@ -171,6 +194,49 @@ export async function listCollaborators(
      ORDER BY rank, name`,
     [documentId],
   );
+}
+
+/** A cursor is the name and id of the last person already listed. */
+const encodeCursor = (user: User) =>
+  Buffer.from(JSON.stringify([user.name, user.id])).toString("base64url");
+
+function decodeCursor(cursor: string): [string, string] {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    if (Array.isArray(value) && value.length === 2 && value.every((v) => typeof v === "string")) {
+      return value as [string, string];
+    }
+  } catch {
+    // Falls through to the error below.
+  }
+  throw new AppError(400, "The cursor is not valid.");
+}
+
+/** People without access yet, by name. */
+export async function listPeopleToShareWith(
+  db: Db,
+  userId: string,
+  documentId: string,
+  input: { search?: string; cursor?: string; limit: number },
+): Promise<PeoplePage> {
+  await requireRole(db, userId, documentId, ["owner"]);
+  const [name, id] = input.cursor ? decodeCursor(input.cursor) : [null, null];
+  // One extra row tells whether there is another page.
+  const rows = await db.query<User>(
+    `SELECT u.id, u.name, u.email
+       FROM users u
+      WHERE u.id <> $2
+        AND NOT EXISTS (
+          SELECT 1 FROM document_shares s WHERE s.document_id = $1 AND s.user_id = u.id)
+        AND (strpos(lower(u.name), lower($3)) > 0 OR strpos(lower(u.email), lower($3)) > 0)
+        AND ($4::text IS NULL OR (u.name, u.id) > ($4::text, $5::text))
+      ORDER BY u.name, u.id
+      LIMIT $6`,
+    [documentId, userId, input.search ?? "", name, id, input.limit + 1],
+  );
+  const people = rows.slice(0, input.limit);
+  const more = rows.length > input.limit;
+  return { people, nextCursor: more ? encodeCursor(people[people.length - 1]) : null };
 }
 
 /** Grants access, or changes the role of someone who already has it. */

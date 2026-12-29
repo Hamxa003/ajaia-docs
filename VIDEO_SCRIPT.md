@@ -8,7 +8,7 @@ Have two windows open: Maya in a normal one, Omar in a private one.
    Refresh to show it all came back.
 3. **1:00 Import.** Import `samples/quarterly-report.docx`, then `samples/meeting-notes.md`. Show the
    notice that an image was left out.
-4. **1:35 Share.** Share with Omar as editor. In Omar's window, show "Shared with you". Edit there.
+4. **1:35 Share.** Share with Omar as editor. In Omar's window, show it in the list, marked "Can edit". Edit there.
 5. **2:05 Change access.** Set Omar to "Can view". His editor becomes read-only within 15 seconds.
 6. **2:30 Conflict.** Set him back to editor, wait for his toolbar, then type in both windows at
    the same moment. One gets the choice of versions. "Nothing is overwritten silently."

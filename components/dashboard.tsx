@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/lib/client";
 import { IMPORT_EXTENSIONS, MAX_IMPORT_BYTES } from "@/lib/import-limits";
-import type { DocumentSummary, User } from "@/lib/types";
+import { PAGE_SIZES } from "@/lib/page-sizes";
+import type { DocumentPage, DocumentSummary, User } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { TrashIcon } from "./icons";
 import { Modal } from "./modal";
 
-export function Dashboard({ user, documents }: { user: User; documents: DocumentSummary[] }) {
+export function Dashboard({ user, list }: { user: User; list: DocumentPage }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"create" | "import" | null>(null);
@@ -81,8 +82,10 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
     }
   }
 
-  const owned = documents.filter((document) => document.role === "owner");
-  const shared = documents.filter((document) => document.role !== "owner");
+  const { documents, page, pageSize, total } = list;
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const goTo = (nextPage: number, size = pageSize) =>
+    router.push(`/?page=${nextPage}&pageSize=${size}`);
 
   return (
     <>
@@ -123,66 +126,66 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
         </div>
         {error && <p className="error" role="alert">{error}</p>}
 
-        <section aria-labelledby="owned">
-          <SectionHeader id="owned" title="Your documents" count={owned.length} />
-          {owned.length === 0 ? (
-            <p className="empty">Nothing here yet. Create a document or import a file.</p>
+        <section aria-labelledby="documents">
+          <SectionHeader id="documents" title="Documents" count={total} />
+          {total === 0 ? (
+            <p className="empty">
+              Nothing here yet. Create a document or import a file. Documents that people share with
+              you show up here too.
+            </p>
           ) : (
-            <ul className="documents">
-              <ColumnLabels access="Access" />
-              {owned.map((document) => (
-                <li key={document.id}>
-                  <Link href={`/documents/${document.id}`}>
-                    <strong>{document.title}</strong>
-                    <span className="muted">
-                      {document.shareCount === 0
-                        ? !document.isPublic && "Only you"
-                        : `Shared with ${document.shareCount} ${document.shareCount === 1 ? "person" : "people"}`}
-                      {document.isPublic && (
-                        <>
-                          {" "}
-                          <span className="badge">Public link</span>
-                        </>
-                      )}
-                    </span>
-                    <Updated at={document.updatedAt} />
-                  </Link>
-                  <button
-                    className="icon-button delete"
-                    title="Delete"
-                    aria-label={`Delete ${document.title}`}
-                    onClick={() => setDeleting(document)}
+            <>
+              <ul className="documents">
+                <ColumnLabels />
+                {documents.map((document) => (
+                  <li key={document.id}>
+                    <Link href={`/documents/${document.id}`}>
+                      <strong>{document.title}</strong>
+                      <Access document={document} />
+                      <DateCell label="Created" at={document.createdAt} />
+                      <DateCell label="Edited" at={document.updatedAt} />
+                    </Link>
+                    {document.role === "owner" ? (
+                      <button
+                        className="icon-button delete"
+                        title="Delete"
+                        aria-label={`Delete ${document.title}`}
+                        onClick={() => setDeleting(document)}
+                      >
+                        <TrashIcon />
+                      </button>
+                    ) : (
+                      <span className="delete-space" />
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <nav className="pagination" aria-label="Pages">
+                <label className="muted">
+                  Per page{" "}
+                  <select
+                    value={pageSize}
+                    onChange={(event) => goTo(1, Number(event.target.value))}
                   >
-                    <TrashIcon />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section aria-labelledby="shared">
-          <SectionHeader id="shared" title="Shared with you" count={shared.length} />
-          {shared.length === 0 ? (
-            <p className="empty">When someone shares a document with you, it shows up here.</p>
-          ) : (
-            <ul className="documents shared">
-              <ColumnLabels access="Shared by" />
-              {shared.map((document) => (
-                <li key={document.id}>
-                  <Link href={`/documents/${document.id}`}>
-                    <strong>{document.title}</strong>
-                    <span className="muted">
-                      From {document.ownerName}{" "}
-                      <span className="badge">
-                        {document.role === "editor" ? "Can edit" : "Can view"}
-                      </span>
-                    </span>
-                    <Updated at={document.updatedAt} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    {PAGE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="spacer" />
+                <span className="muted" role="status">
+                  {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
+                </span>
+                <button className="button" disabled={page <= 1} onClick={() => goTo(page - 1)}>
+                  Previous
+                </button>
+                <button className="button" disabled={page >= lastPage} onClick={() => goTo(page + 1)}>
+                  Next
+                </button>
+              </nav>
+            </>
           )}
         </section>
       </main>
@@ -235,21 +238,42 @@ function SectionHeader({ id, title, count }: { id: string; title: string; count:
 }
 
 /** Visual only: each row already reads as a full sentence to a screen reader. */
-function ColumnLabels({ access }: { access: string }) {
+function ColumnLabels() {
   return (
     <li className="column-labels" aria-hidden="true">
       <span>Name</span>
-      <span>{access}</span>
+      <span>Access</span>
+      <span>Created</span>
       <span>Last edited</span>
     </li>
   );
 }
 
+function Access({ document }: { document: DocumentSummary }) {
+  const { role, shareCount, isPublic, ownerName } = document;
+  if (role !== "owner") {
+    return (
+      <span className="muted">
+        From {ownerName}{" "}
+        <span className="badge">{role === "editor" ? "Can edit" : "Can view"}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="muted">
+      {shareCount === 0
+        ? !isPublic && "Only you"
+        : `Shared with ${shareCount} ${shareCount === 1 ? "person" : "people"}`}{" "}
+      {isPublic && <span className="badge">Public link</span>}
+    </span>
+  );
+}
+
 /** Rendered in the browser only, because the server doesn't know the reader's time zone. */
-function Updated({ at }: { at: string }) {
-  const [label, setLabel] = useState("");
+function DateCell({ label, at }: { label: string; at: string }) {
+  const [text, setText] = useState("");
   useEffect(() => {
-    setLabel(
+    setText(
       new Date(at).toLocaleString(undefined, {
         day: "numeric",
         month: "short",
@@ -258,5 +282,10 @@ function Updated({ at }: { at: string }) {
       }),
     );
   }, [at]);
-  return <time dateTime={at}>{label}</time>;
+  return (
+    <span className="date">
+      <span className="date-label">{label} </span>
+      <time dateTime={at}>{text}</time>
+    </span>
+  );
 }

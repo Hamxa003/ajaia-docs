@@ -27,6 +27,7 @@ export const SCHEMA_SQL = [
      PRIMARY KEY (document_id, user_id)
    )`,
   `CREATE INDEX IF NOT EXISTS documents_owner_idx ON documents (owner_id)`,
+  `CREATE INDEX IF NOT EXISTS users_name_idx ON users (name, id)`,
   `CREATE INDEX IF NOT EXISTS document_shares_user_idx ON document_shares (user_id)`,
 ];
 

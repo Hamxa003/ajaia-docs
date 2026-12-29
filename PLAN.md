@@ -68,6 +68,8 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 | GET `/api/documents/:id` | anyone with access | Read |
 | PATCH `/api/documents/:id` | owner, editor | Rename or save (needs `version`) |
 | DELETE `/api/documents/:id` | owner | Delete |
+| GET `/api/documents?page=&pageSize=` | signed in | Owned and shared documents, newest first |
+| GET `/api/documents/:id/people?search=&cursor=&limit=` | owner | People who can still be added |
 | GET, POST `/api/documents/:id/shares` | read: anyone with access; write: owner | List, grant or change role |
 | DELETE `/api/documents/:id/shares/:userId` | owner | Revoke |
 | PUT `/api/documents/:id/visibility` | owner | Make public or private |
@@ -88,6 +90,7 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 | D10 | Hosting must cost nothing: Vercel Hobby plus a free hosted Postgres (Neon) | Zero running cost, and reviewers must not pay | MongoDB Atlas free tier is the **fallback** if free Postgres is unavailable. Not first choice: sharing is relational, and it means rewriting `lib/db.ts`, `lib/schema.ts` and `lib/documents.ts` |
 | D11 | Created and imported documents are rows in `documents`; uploaded files are converted and not kept | One store to back up, no file storage needed | Object storage for originals |
 | D12 | Private by default; a public document opens read-only at its normal address, without sign-in | One link to share whoever it goes to; ids are random and cannot be guessed | Separate secret link per document: can be replaced if leaked, but is a second address to explain |
+| D13 | Page numbers for documents, a cursor for the people picker | Pages let you jump and show a total; a scrolling list must not repeat or skip people when someone is added | One style for both |
 
 ## Deliberately not built
 

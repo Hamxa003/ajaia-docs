@@ -6,6 +6,7 @@ import type { Collaborator, ShareRole, User } from "@/lib/types";
 import { Avatar } from "./avatar";
 import { GlobeIcon, LockIcon } from "./icons";
 import { Modal } from "./modal";
+import { UserPicker } from "./user-picker";
 
 type Props = {
   documentId: string;
@@ -13,7 +14,6 @@ type Props = {
   isPublic: boolean;
   onVisibilityChange: (isPublic: boolean) => void;
   user: User;
-  people: User[];
   onClose: () => void;
 };
 
@@ -23,7 +23,6 @@ export function ShareDialog({
   isPublic,
   onVisibilityChange,
   user,
-  people,
   onClose,
 }: Props) {
   const path = `/documents/${documentId}/shares`;
@@ -83,28 +82,11 @@ export function ShareDialog({
     if (await grant(email, role)) setEmail("");
   }
 
-  const suggestions = people.filter((person) => !list?.some((entry) => entry.id === person.id));
-
   return (
     <Modal title={isOwner ? "Share document" : "People with access"} onClose={onClose}>
       {isOwner && (
         <form className="share-form" onSubmit={submit}>
-          <input
-            type="email"
-            required
-            aria-label="Email address"
-            placeholder="Email address"
-            list="people"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <datalist id="people">
-            {suggestions.map((person) => (
-              <option key={person.id} value={person.email}>
-                {person.name}
-              </option>
-            ))}
-          </datalist>
+          <UserPicker documentId={documentId} value={email} onChange={setEmail} />
           <select
             aria-label="Access level"
             value={role}
@@ -117,9 +99,6 @@ export function ShareDialog({
             Share
           </button>
         </form>
-      )}
-      {isOwner && suggestions.length > 0 && (
-        <p className="muted">Demo accounts: {suggestions.map((p) => p.email).join(", ")}</p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
       {!list && !error && <p className="muted">Loading…</p>}

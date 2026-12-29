@@ -8,6 +8,7 @@ export type User = { id: string; name: string; email: string };
 export type DocumentSummary = {
   id: string;
   title: string;
+  createdAt: string;
   updatedAt: string;
   ownerName: string;
   role: Role;
@@ -16,6 +17,18 @@ export type DocumentSummary = {
   /** Anyone with the link can view it, without signing in. */
   isPublic: boolean;
 };
+
+export type DocumentPage = {
+  documents: DocumentSummary[];
+  /** Starts at 1. */
+  page: number;
+  pageSize: number;
+  /** Documents on all pages together. */
+  total: number;
+};
+
+/** `nextCursor` is null on the last page. */
+export type PeoplePage = { people: User[]; nextCursor: string | null };
 
 export type DocumentDetail = {
   id: string;
