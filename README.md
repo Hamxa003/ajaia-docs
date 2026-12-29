@@ -41,6 +41,8 @@ Change Omar to "Can view" and the editor becomes read-only for him within 15 sec
 - One list of your own and shared documents, newest first, with a choice of page size
 - Autosave, with a visible status and a warning before leaving with unsaved work
 - Conflict protection: if someone else saved first, you choose which version to keep
+- Version history for the owner and editors: preview any earlier version and restore it. Restoring adds a
+  new version, so nothing is lost
 - Import a file as a new document
 - Share by email as viewer or editor, change the role, remove access
 - Documents are private by default. The owner can make one public in the Share dialog, and then anyone
@@ -76,6 +78,7 @@ from `DATABASE_URL`, or with `SESSION_SECRET` if you set one.
 - Sign-in is simulated: anyone with the URL can use any demo account. Do not store real documents.
 - A public link is the document's normal address. Making the document private stops it working for
   everyone else; making it public again brings back the same link.
+- Version history combines one person's saves within five minutes into one entry, and is never trimmed.
 - Other people's changes appear on focus or within 15 seconds, not live.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [AI_WORKFLOW.md](AI_WORKFLOW.md) and [PLAN.md](PLAN.md).

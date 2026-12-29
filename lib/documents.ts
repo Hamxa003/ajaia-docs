@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { EMPTY_DOCUMENT } from "./content";
-import type { Db } from "./db";
+import type { Db, Query } from "./db";
 import { AppError, notFound } from "./errors";
 import type {
   Collaborator,
@@ -12,6 +12,9 @@ import type {
   Role,
   ShareRole,
   User,
+  VersionDetail,
+  VersionPage,
+  VersionSummary,
 } from "./types";
 
 /*
@@ -85,8 +88,13 @@ export async function createDocument(
   input: { title?: string; content?: JSONContent } = {},
 ): Promise<string> {
   const [row] = await db.query<{ id: string }>(
-    `INSERT INTO documents (owner_id, title, content, updated_by)
-     VALUES ($1, $2, $3::jsonb, $1) RETURNING id`,
+    `WITH d AS (
+       INSERT INTO documents (owner_id, title, content, updated_by)
+       VALUES ($1, $2, $3::jsonb, $1) RETURNING *
+     )
+     INSERT INTO document_versions (document_id, version, title, content, saved_by)
+     SELECT id, version, title, content, updated_by FROM d
+     RETURNING document_id AS id`,
     [
       userId,
       (input.title ?? "Untitled document").slice(0, 200),
@@ -141,6 +149,34 @@ export async function setVisibility(
 }
 
 /**
+ * Autosave runs every second or so, so a person's saves within five minutes share one history
+ * entry. The first version, restored versions and other people's work are never folded away.
+ * Call it in the transaction that updated the document: that row lock keeps saves in order.
+ */
+async function recordVersion(query: Query, documentId: string, restoredFrom: number | null) {
+  if (restoredFrom === null) {
+    const folded = await query(
+      `UPDATE document_versions v
+          SET version = d.version, title = d.title, content = d.content, saved_at = d.updated_at
+         FROM documents d
+        WHERE d.id = $1 AND v.document_id = d.id AND v.version = d.version - 1
+          AND v.version > 1 AND v.restored_from IS NULL AND v.saved_by = d.updated_by
+          AND v.started_at > now() - interval '5 minutes'
+        RETURNING v.version`,
+      [documentId],
+    );
+    if (folded.length > 0) return;
+  }
+  await query(
+    `INSERT INTO document_versions
+            (document_id, version, title, content, saved_by, started_at, saved_at, restored_from)
+     SELECT id, version, title, content, updated_by, updated_at, updated_at, $2::integer
+       FROM documents WHERE id = $1`,
+    [documentId, restoredFrom],
+  );
+}
+
+/**
  * Saves a title, content or both, but only if nobody saved since `version` was read.
  * The check is part of the UPDATE, so two simultaneous saves cannot both succeed.
  */
@@ -151,27 +187,122 @@ export async function updateDocument(
   input: { version: number; title?: string; content?: JSONContent },
 ): Promise<{ version: number; updatedAt: string }> {
   await requireRole(db, userId, documentId, ["owner", "editor"]);
-  const [row] = await db.query<{ version: number; updatedAt: Date }>(
-    `UPDATE documents
-        SET title = COALESCE($3, title),
-            content = COALESCE($4::jsonb, content),
-            version = version + 1,
-            updated_by = $5,
-            updated_at = now()
-      WHERE id = $1 AND version = $2
-      RETURNING version, updated_at AS "updatedAt"`,
-    [
-      documentId,
-      input.version,
-      input.title ?? null,
-      input.content ? JSON.stringify(input.content) : null,
-      userId,
-    ],
+  return db.transaction(async (query) => {
+    const [row] = await query<{ version: number; updatedAt: Date }>(
+      `UPDATE documents
+          SET title = COALESCE($3, title),
+              content = COALESCE($4::jsonb, content),
+              version = version + 1,
+              updated_by = $5,
+              updated_at = now()
+        WHERE id = $1 AND version = $2
+        RETURNING version, updated_at AS "updatedAt"`,
+      [
+        documentId,
+        input.version,
+        input.title ?? null,
+        input.content ? JSON.stringify(input.content) : null,
+        userId,
+      ],
+    );
+    if (!row) {
+      throw new AppError(
+        409,
+        "Someone else changed this document while you were editing.",
+        "conflict",
+      );
+    }
+    await recordVersion(query, documentId, null);
+    return { version: row.version, updatedAt: new Date(row.updatedAt).toISOString() };
+  });
+}
+
+const versionNotFound = () =>
+  new AppError(404, "This version is no longer available. Reopen the history to see the latest.");
+
+/** Editors and the owner only: old versions can hold text that was removed on purpose. */
+export async function listVersions(
+  db: Db,
+  userId: string,
+  documentId: string,
+  input: { before?: number; limit: number },
+): Promise<VersionPage> {
+  await requireRole(db, userId, documentId, ["owner", "editor"]);
+  // One extra row tells whether there is another page.
+  const rows = await db.query<
+    Omit<VersionSummary, "savedAt" | "restoredFromSavedAt"> & {
+      savedAt: Date;
+      restoredFromSavedAt: Date | null;
+    }
+  >(
+    `SELECT v.version, v.title, v.saved_at AS "savedAt", u.name AS "savedByName",
+            r.saved_at AS "restoredFromSavedAt"
+       FROM document_versions v
+       JOIN users u ON u.id = v.saved_by
+       LEFT JOIN document_versions r
+         ON r.document_id = v.document_id AND r.version = v.restored_from
+      WHERE v.document_id = $1 AND ($2::integer IS NULL OR v.version < $2)
+      ORDER BY v.version DESC
+      LIMIT $3`,
+    [documentId, input.before ?? null, input.limit + 1],
   );
-  if (!row) {
-    throw new AppError(409, "Someone else changed this document while you were editing.", "conflict");
-  }
-  return { version: row.version, updatedAt: new Date(row.updatedAt).toISOString() };
+  const versions = rows.slice(0, input.limit).map((row) => ({
+    ...row,
+    savedAt: new Date(row.savedAt).toISOString(),
+    restoredFromSavedAt: row.restoredFromSavedAt && new Date(row.restoredFromSavedAt).toISOString(),
+  }));
+  const more = rows.length > input.limit;
+  return { versions, nextBefore: more ? versions[versions.length - 1].version : null };
+}
+
+export async function getVersion(
+  db: Db,
+  userId: string,
+  documentId: string,
+  version: number,
+): Promise<VersionDetail> {
+  await requireRole(db, userId, documentId, ["owner", "editor"]);
+  const [row] = await db.query<VersionDetail>(
+    `SELECT version, title, content FROM document_versions
+      WHERE document_id = $1 AND version = $2`,
+    [documentId, version],
+  );
+  if (!row) throw versionNotFound();
+  return row;
+}
+
+/**
+ * Brings back an old title and content as a new version. Needs no version check, because
+ * whatever it replaces stays in the history. Anyone mid-edit gets the usual conflict choice.
+ */
+export async function restoreVersion(
+  db: Db,
+  userId: string,
+  documentId: string,
+  version: number,
+): Promise<DocumentDetail> {
+  await requireRole(db, userId, documentId, ["owner", "editor"]);
+  await db.transaction(async (query) => {
+    // Lock first, so the current version cannot change between the check and the update.
+    const [current] = await query<{ version: number }>(
+      "SELECT version FROM documents WHERE id = $1 FOR UPDATE",
+      [documentId],
+    );
+    if (!current) throw notFound();
+    if (current.version === version) throw new AppError(400, "This is already the current version.");
+    const restored = await query(
+      `UPDATE documents d
+          SET title = v.title, content = v.content, version = d.version + 1,
+              updated_by = $3, updated_at = now()
+         FROM document_versions v
+        WHERE d.id = $1 AND v.document_id = d.id AND v.version = $2
+        RETURNING d.version`,
+      [documentId, version, userId],
+    );
+    if (restored.length === 0) throw versionNotFound();
+    await recordVersion(query, documentId, version);
+  });
+  return getDocument(db, userId, documentId);
 }
 
 export async function deleteDocument(db: Db, userId: string, documentId: string) {

@@ -6,10 +6,12 @@ import { useEffect, useRef, type ReactNode } from "react";
 export function Modal({
   title,
   onClose,
+  wide = false,
   children,
 }: {
   title: string;
   onClose: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,6 +23,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      className={wide ? "wide" : undefined}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();

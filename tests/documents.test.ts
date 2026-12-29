@@ -5,9 +5,12 @@ import {
   deleteDocument,
   getDocument,
   getPublicDocument,
+  getVersion,
   listCollaborators,
   listDocuments,
   listPeopleToShareWith,
+  listVersions,
+  restoreVersion,
   setVisibility,
   shareDocument,
   unshareDocument,
@@ -54,6 +57,107 @@ describe("saving", () => {
       title: "Omar's",
       updatedByName: "Omar Haddad",
     });
+  });
+});
+
+describe("version history", () => {
+  const list = async (userId = "maya") =>
+    (await listVersions(db, userId, id, { limit: 50 })).versions;
+  const numbers = async () => (await list()).map((v) => v.version);
+  const save = (userId: string, version: number, title: string) =>
+    updateDocument(db, userId, id, { version, title });
+  const age = () =>
+    db.query(
+      `UPDATE document_versions SET started_at = started_at - interval '6 minutes'
+        WHERE document_id = $1`,
+      [id],
+    );
+
+  it("folds quick saves by one person together, but keeps the original", async () => {
+    expect(await numbers()).toEqual([1]);
+    await save("maya", 1, "A");
+    await save("maya", 2, "B");
+    expect(await numbers()).toEqual([3, 1]);
+    await age();
+    await save("maya", 3, "C");
+    expect((await list()).map((v) => v.title)).toEqual(["C", "B", "Draft"]);
+  });
+
+  it("starts a new entry when someone else saves, and none for a refused save", async () => {
+    await share("omar@example.com", "editor");
+    await save("maya", 1, "Maya's");
+    await save("omar", 2, "Omar's");
+    await expect(save("maya", 2, "Late")).rejects.toMatchObject({ status: 409 });
+    await save("maya", 3, "Maya again");
+    expect((await list("omar")).map((v) => [v.title, v.savedByName])).toEqual([
+      ["Maya again", "Maya Chen"],
+      ["Omar's", "Omar Haddad"],
+      ["Maya's", "Maya Chen"],
+      ["Draft", "Maya Chen"],
+    ]);
+  });
+
+  it("restores title and content as a new version, losing nothing", async () => {
+    await updateDocument(db, "maya", id, { version: 1, title: "Good", content });
+    await age();
+    const empty = { type: "doc", content: [{ type: "paragraph" }] };
+    await updateDocument(db, "maya", id, { version: 2, title: "Bad", content: empty });
+
+    expect(await restoreVersion(db, "maya", id, 2)).toMatchObject({
+      title: "Good", content, version: 4,
+    });
+    expect(await getVersion(db, "maya", id, 3)).toEqual({ version: 3, title: "Bad", content: empty });
+
+    // Typing after a restore must not fold the restored entry away.
+    await save("maya", 4, "Better");
+    expect(await numbers()).toEqual([5, 4, 3, 2, 1]);
+    const [latest, restored, , source] = await list();
+    expect(latest.restoredFromSavedAt).toBeNull();
+    expect(restored.restoredFromSavedAt).toBe(source.savedAt);
+  });
+
+  it("makes someone who was mid-edit choose after a restore", async () => {
+    await save("maya", 1, "Changed");
+    await restoreVersion(db, "maya", id, 1);
+    await expect(save("maya", 2, "Stale")).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("refuses the current version and versions that don't exist", async () => {
+    await expect(restoreVersion(db, "maya", id, 1)).rejects.toMatchObject({ status: 400 });
+    await expect(restoreVersion(db, "maya", id, 9)).rejects.toMatchObject({ status: 404 });
+    await expect(getVersion(db, "maya", id, 9)).rejects.toMatchObject({ status: 404 });
+    expect(await getDocument(db, "maya", id)).toMatchObject({ version: 1 });
+  });
+
+  it("is hidden from viewers, strangers and public visitors", async () => {
+    await save("maya", 1, "Changed");
+    await setVisibility(db, "maya", id, true);
+    await share("priya@example.com", "viewer");
+    for (const [userId, status] of [["priya", 403], ["omar", 404]] as const) {
+      await expect(list(userId)).rejects.toMatchObject({ status });
+      await expect(getVersion(db, userId, id, 1)).rejects.toMatchObject({ status });
+      await expect(restoreVersion(db, userId, id, 1)).rejects.toMatchObject({ status });
+    }
+  });
+
+  it("lists one page at a time", async () => {
+    for (let version = 1; version < 5; version++) {
+      await age();
+      await save("maya", version, `V${version + 1}`);
+    }
+    const first = await listVersions(db, "maya", id, { limit: 3 });
+    expect(first.versions.map((v) => v.version)).toEqual([5, 4, 3]);
+    const second = await listVersions(db, "maya", id, { limit: 3, before: first.nextBefore! });
+    expect(second.versions.map((v) => v.version)).toEqual([2, 1]);
+    expect(second.nextBefore).toBeNull();
+  });
+
+  it("gives documents from before history existed a first entry, once", async () => {
+    await save("maya", 1, "Existing");
+    await db.query("DELETE FROM document_versions WHERE document_id = $1", [id]);
+    await migrate(db);
+    await migrate(db);
+    expect((await list()).map((v) => [v.version, v.title])).toEqual([[2, "Existing"]]);
   });
 });
 

@@ -26,10 +26,32 @@ export const SCHEMA_SQL = [
      created_at  timestamptz NOT NULL DEFAULT now(),
      PRIMARY KEY (document_id, user_id)
    )`,
+  // Earlier states of each document. The newest row always matches the document itself.
+  `CREATE TABLE IF NOT EXISTS document_versions (
+     document_id   uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+     version       integer NOT NULL,
+     title         text NOT NULL,
+     content       jsonb NOT NULL,
+     saved_by      text NOT NULL REFERENCES users(id),
+     started_at    timestamptz NOT NULL DEFAULT now(),
+     saved_at      timestamptz NOT NULL DEFAULT now(),
+     restored_from integer,
+     PRIMARY KEY (document_id, version)
+   )`,
   `CREATE INDEX IF NOT EXISTS documents_owner_idx ON documents (owner_id)`,
   `CREATE INDEX IF NOT EXISTS users_name_idx ON users (name, id)`,
   `CREATE INDEX IF NOT EXISTS document_shares_user_idx ON document_shares (user_id)`,
 ];
+
+/** Gives documents saved before version history existed their current state as a first entry. */
+export const BACKFILL_VERSIONS_SQL = `
+  INSERT INTO document_versions
+         (document_id, version, title, content, saved_by, started_at, saved_at)
+  SELECT d.id, d.version, d.title, d.content, d.updated_by, d.updated_at, d.updated_at
+    FROM documents d
+   WHERE NOT EXISTS (
+     SELECT 1 FROM document_versions v WHERE v.document_id = d.id AND v.version = d.version)
+  ON CONFLICT DO NOTHING`;
 
 const USERS = [
   ["maya", "Maya Chen", "maya@example.com"],

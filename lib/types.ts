@@ -47,4 +47,18 @@ export type DocumentDetail = {
 /** All that a visitor with only the public link gets to see. */
 export type PublicDocumentDetail = Pick<DocumentDetail, "title" | "content" | "ownerName">;
 
+export type VersionSummary = {
+  version: number;
+  title: string;
+  savedAt: string;
+  savedByName: string;
+  /** When the version this one was restored from was saved, or null if it is an ordinary save. */
+  restoredFromSavedAt: string | null;
+};
+
+/** Newest first. `nextBefore` is null on the last page. */
+export type VersionPage = { versions: VersionSummary[]; nextBefore: number | null };
+
+export type VersionDetail = Pick<DocumentDetail, "version" | "title" | "content">;
+
 export type Collaborator = User & { role: Role };

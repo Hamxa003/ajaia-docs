@@ -58,7 +58,8 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 ```
 
 **Tables:** `users`, `documents` (owner, title, content jsonb, version, is_public),
-`document_shares` (document, user, role).
+`document_shares` (document, user, role), `document_versions` (document, version, title, content,
+saved_by, restored_from).
 
 | Method and path | Who | Purpose |
 |---|---|---|
@@ -73,6 +74,9 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 | GET, POST `/api/documents/:id/shares` | read: anyone with access; write: owner | List, grant or change role |
 | DELETE `/api/documents/:id/shares/:userId` | owner | Revoke |
 | PUT `/api/documents/:id/visibility` | owner | Make public or private |
+| GET `/api/documents/:id/versions?before=&limit=` | owner, editor | Version history, newest first |
+| GET `/api/documents/:id/versions/:version` | owner, editor | Preview one version |
+| POST `/api/documents/:id/versions/:version/restore` | owner, editor | Restore it as a new version |
 
 ## Decisions
 
@@ -91,10 +95,11 @@ Data     lib/db.ts  Postgres SQL: PGlite locally and in tests, hosted in product
 | D11 | Created and imported documents are rows in `documents`; uploaded files are converted and not kept | One store to back up, no file storage needed | Object storage for originals |
 | D12 | Private by default; a public document opens read-only at its normal address, without sign-in | One link to share whoever it goes to; ids are random and cannot be guessed | Separate secret link per document: can be replaced if leaked, but is a second address to explain |
 | D13 | Page numbers for documents, a cursor for the people picker | Pages let you jump and show a total; a scrolling list must not repeat or skip people when someone is added | One style for both |
+| D14 | History keeps full copies, one entry per person per five minutes; restoring adds a version | Simple to read and restore, a short list, and a restore can be undone | An entry per autosave: unusable list. Diffs: more code for storage that is not yet a problem |
 
 ## Deliberately not built
 
-Live cursors, comments, version history, images and tables, folders, search,
+Live cursors, comments, images and tables, folders, search,
 email invites, real passwords.
 
 ## Progress log

@@ -9,7 +9,8 @@ import { api, messageOf } from "@/lib/client";
 import { editorExtensions } from "@/lib/editor-extensions";
 import type { DocumentDetail, User } from "@/lib/types";
 import { Avatar } from "./avatar";
-import { BackIcon } from "./icons";
+import { HistoryDialog } from "./history-dialog";
+import { BackIcon, HistoryIcon } from "./icons";
 import { ShareDialog } from "./share-dialog";
 import { Toolbar } from "./toolbar";
 import { useAutosave, type SaveStatus } from "./use-autosave";
@@ -34,6 +35,7 @@ export function DocumentEditor({ document: initial, user }: Props) {
   const [title, setTitle] = useState(initial.title);
   const savedTitle = useRef(initial.title);
   const [sharing, setSharing] = useState(false);
+  const [showingHistory, setShowingHistory] = useState(false);
   const [actionError, setActionError] = useState("");
   const { status, error, version, queue, flush, resume, isDirty } = useAutosave(
     initial.id,
@@ -110,6 +112,24 @@ export function DocumentEditor({ document: initial, user }: Props) {
     }
   }
 
+  async function openHistory() {
+    await flush(); // so that the list includes what was just typed
+    setShowingHistory(true);
+  }
+
+  async function restore(target: number) {
+    await flush();
+    if (isDirty()) {
+      throw new Error("Your latest changes aren't saved yet. Close this and save them first.");
+    }
+    const latest = await api<DocumentDetail>(
+      `/documents/${initial.id}/versions/${target}/restore`,
+      "POST",
+    );
+    show(latest);
+    await resume(latest.version, false);
+  }
+
   function changeTitle(value: string) {
     setTitle(value);
     const trimmed = value.trim();
@@ -162,6 +182,16 @@ export function DocumentEditor({ document: initial, user }: Props) {
             {role !== "owner" && <span className="owner">Owned by {initial.ownerName}</span>}
           </div>
         </div>
+        {canEdit && (
+          <button
+            className="icon-button"
+            title="Version history"
+            aria-label="Version history"
+            onClick={openHistory}
+          >
+            <HistoryIcon />
+          </button>
+        )}
         <button
           className={role === "owner" ? "button primary" : "button"}
           onClick={() => setSharing(true)}
@@ -196,6 +226,13 @@ export function DocumentEditor({ document: initial, user }: Props) {
         <EditorContent editor={editor} />
       </main>
 
+      {showingHistory && (
+        <HistoryDialog
+          documentId={initial.id}
+          onRestore={restore}
+          onClose={() => setShowingHistory(false)}
+        />
+      )}
       {sharing && (
         <ShareDialog
           documentId={initial.id}
