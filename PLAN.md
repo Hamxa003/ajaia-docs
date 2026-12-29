@@ -98,6 +98,7 @@ saved_by, restored_from).
 | D13 | Page numbers for documents, a cursor for the people picker | Pages let you jump and show a total; a scrolling list must not repeat or skip people when someone is added | One style for both |
 | D14 | History keeps full copies, one entry per person per five minutes; restoring adds a version | Simple to read and restore, a short list, and a restore can be undone | An entry per autosave: unusable list. Diffs: more code for storage that is not yet a problem |
 | D15 | Email and password accounts, replacing the one-click sign-in of D5; passwords hashed with Node's scrypt | Real accounts with no new dependency or outside service; the demo users keep their documents | Auth provider: another service to set up for reviewers |
+| D16 | Live editing with Yjs, synced over short requests and merged in Postgres under a row lock, replacing the version check | Nobody has to discard their changes, and it runs on Vercel with no extra service | WebSocket server or hosted Yjs provider: faster, but another service to run |
 
 ## Deliberately not built
 

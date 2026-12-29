@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { DocumentEditor } from "@/components/document-editor";
 import { PublicDocument } from "@/components/public-document";
 import { getDb } from "@/lib/db";
-import { getDocument, getPublicDocument } from "@/lib/documents";
+import { getPublicDocument, openDocument } from "@/lib/documents";
 import { AppError } from "@/lib/errors";
 import { getUser } from "@/lib/session";
 
@@ -20,7 +20,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const user = await getUser();
   const db = await getDb();
 
-  const document = user && (await getDocument(db, user.id, id).catch(nullIfMissing));
+  const document = user && (await openDocument(db, user.id, id).catch(nullIfMissing));
   if (document) return <DocumentEditor key={document.id} document={document} user={user} />;
 
   const shared = await getPublicDocument(db, id).catch(nullIfMissing);

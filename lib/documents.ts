@@ -2,21 +2,25 @@ import type { JSONContent } from "@tiptap/core";
 import { EMPTY_DOCUMENT } from "./content";
 import type { Db, Query } from "./db";
 import { AppError, notFound } from "./errors";
+import { createState, mergeUpdate, replaceState, stateFor, type Merged } from "./merge";
 import { DEMO_USER_IDS } from "./schema";
 import type {
   Collaborator,
   DocumentDetail,
   DocumentPage,
   DocumentSummary,
+  LiveDocument,
   PeoplePage,
   PublicDocumentDetail,
   Role,
   ShareRole,
+  SyncResult,
   User,
   VersionDetail,
   VersionPage,
   VersionSummary,
 } from "./types";
+import { toBase64 } from "./ydoc";
 
 /*
  * Every access rule lives in this file. Callers pass the signed-in user's id and
@@ -138,7 +142,7 @@ export async function getPublicDocument(db: Db, documentId: string): Promise<Pub
   return row;
 }
 
-/** Leaves the version alone, so it never conflicts with someone who is editing. */
+/** Leaves the version alone, so it is not an edit and adds nothing to the history. */
 export async function setVisibility(
   db: Db,
   userId: string,
@@ -149,19 +153,74 @@ export async function setVisibility(
   await db.query("UPDATE documents SET is_public = $2 WHERE id = $1", [documentId, isPublic]);
 }
 
+type Stored = { title: string; content: JSONContent; version: number; state: Uint8Array };
+
+/** Locks the document until the transaction ends, so edits are merged one at a time. */
+async function lockDocument(query: Query, documentId: string): Promise<Stored> {
+  const [row] = await query<Omit<Stored, "state"> & { ydoc: Uint8Array | null }>(
+    "SELECT title, content, version, ydoc FROM documents WHERE id = $1 FOR UPDATE",
+    [documentId],
+  );
+  if (!row) throw notFound();
+  const { ydoc, ...rest } = row;
+  if (ydoc) return { ...rest, state: ydoc };
+  // Must happen only once: two states made from the same content would merge into a double text.
+  const state = createState(row.title, row.content);
+  await query("UPDATE documents SET ydoc = $2 WHERE id = $1", [documentId, Buffer.from(state)]);
+  return { ...rest, state };
+}
+
+async function saveMerged(
+  query: Query,
+  userId: string,
+  documentId: string,
+  before: Stored,
+  merged: Merged,
+  restoredFrom: number | null,
+): Promise<number> {
+  const [row] = await query<{ version: number }>(
+    `UPDATE documents
+        SET title = COALESCE($2, title), content = $3::jsonb, ydoc = $4,
+            version = version + 1, updated_by = $5, updated_at = now()
+      WHERE id = $1
+      RETURNING version`,
+    [documentId, merged.title, JSON.stringify(merged.content), Buffer.from(merged.state), userId],
+  );
+  const removed = textLength(before.content) - textLength(merged.content);
+  await recordVersion(query, documentId, restoredFrom, removed > LARGE_REMOVAL);
+  return row.version;
+}
+
+const textLength = (node: JSONContent): number =>
+  (node.text?.length ?? 0) + (node.content ?? []).reduce((sum, child) => sum + textLength(child), 0);
+
+/** Removing more characters than this at once always leaves the earlier text in the history. */
+const LARGE_REMOVAL = 200;
+
 /**
- * Autosave runs every second or so, so a person's saves within five minutes share one history
- * entry. The first version, restored versions and other people's work are never folded away.
+ * Live editing saves every second or so, so saves within five minutes share one history entry if
+ * they are by the same person, or by people editing together. The first version, restored versions
+ * and the text before a large removal are never folded away.
  * Call it in the transaction that updated the document: that row lock keeps saves in order.
  */
-async function recordVersion(query: Query, documentId: string, restoredFrom: number | null) {
-  if (restoredFrom === null) {
+async function recordVersion(
+  query: Query,
+  documentId: string,
+  restoredFrom: number | null,
+  keepPrevious: boolean,
+) {
+  if (restoredFrom === null && !keepPrevious) {
     const folded = await query(
       `UPDATE document_versions v
-          SET version = d.version, title = d.title, content = d.content, saved_at = d.updated_at
+          SET version = d.version, title = d.title, content = d.content, saved_at = d.updated_at,
+              saved_by = d.updated_by,
+              co_editors = ARRAY(
+                SELECT DISTINCT e FROM unnest(v.co_editors || v.saved_by) e WHERE e <> d.updated_by)
          FROM documents d
         WHERE d.id = $1 AND v.document_id = d.id AND v.version = d.version - 1
-          AND v.version > 1 AND v.restored_from IS NULL AND v.saved_by = d.updated_by
+          AND v.version > 1 AND v.restored_from IS NULL
+          AND (d.updated_by = v.saved_by OR d.updated_by = ANY(v.co_editors)
+               OR v.saved_at > now() - interval '30 seconds')
           AND v.started_at > now() - interval '5 minutes'
         RETURNING v.version`,
       [documentId],
@@ -177,45 +236,59 @@ async function recordVersion(query: Query, documentId: string, restoredFrom: num
   );
 }
 
-/**
- * Saves a title, content or both, but only if nobody saved since `version` was read.
- * The check is part of the UPDATE, so two simultaneous saves cannot both succeed.
- */
-export async function updateDocument(
+/** The document with the live state an editor starts from. */
+export async function openDocument(
   db: Db,
   userId: string,
   documentId: string,
-  input: { version: number; title?: string; content?: JSONContent },
-): Promise<{ version: number; updatedAt: string }> {
-  await requireRole(db, userId, documentId, ["owner", "editor"]);
-  return db.transaction(async (query) => {
-    const [row] = await query<{ version: number; updatedAt: Date }>(
-      `UPDATE documents
-          SET title = COALESCE($3, title),
-              content = COALESCE($4::jsonb, content),
-              version = version + 1,
-              updated_by = $5,
-              updated_at = now()
-        WHERE id = $1 AND version = $2
-        RETURNING version, updated_at AS "updatedAt"`,
-      [
-        documentId,
-        input.version,
-        input.title ?? null,
-        input.content ? JSON.stringify(input.content) : null,
-        userId,
-      ],
+): Promise<LiveDocument> {
+  const detail = await getDocument(db, userId, documentId);
+  const { title, content, version, state } = await db.transaction((query) =>
+    lockDocument(query, documentId),
+  );
+  return { ...detail, title, content, version, state: toBase64(stateFor(state)) };
+}
+
+/**
+ * One round of live editing: merges the browser's edits, if any, and returns what it is missing.
+ * Edits are never refused for being based on an older version.
+ */
+export async function syncDocument(
+  db: Db,
+  userId: string,
+  documentId: string,
+  input: { version: number; vector: Uint8Array; update?: Uint8Array },
+): Promise<SyncResult> {
+  const { update } = input;
+  const role = await requireRole(
+    db,
+    userId,
+    documentId,
+    update ? ["owner", "editor"] : ["owner", "editor", "viewer"],
+  );
+  if (!update) {
+    const [row] = await db.query<{ version: number; isPublic: boolean }>(
+      `SELECT version, is_public AS "isPublic" FROM documents WHERE id = $1`,
+      [documentId],
     );
-    if (!row) {
-      throw new AppError(
-        409,
-        "Someone else changed this document while you were editing.",
-        "conflict",
-      );
-    }
-    await recordVersion(query, documentId, null);
-    return { version: row.version, updatedAt: new Date(row.updatedAt).toISOString() };
+    if (!row) throw notFound();
+    if (row.version === input.version) return { ...row, role, update: null };
+  }
+  const { version, state } = await db.transaction(async (query) => {
+    const before = await lockDocument(query, documentId);
+    if (!update) return before;
+    const merged = mergeUpdate(before.state, update);
+    if (!merged.changed) return before;
+    return {
+      version: await saveMerged(query, userId, documentId, before, merged, null),
+      state: merged.state,
+    };
   });
+  const [{ isPublic }] = await db.query<{ isPublic: boolean }>(
+    `SELECT is_public AS "isPublic" FROM documents WHERE id = $1`,
+    [documentId],
+  );
+  return { version, role, isPublic, update: toBase64(stateFor(state, input.vector)) };
 }
 
 const versionNotFound = () =>
@@ -236,7 +309,10 @@ export async function listVersions(
       restoredFromSavedAt: Date | null;
     }
   >(
-    `SELECT v.version, v.title, v.saved_at AS "savedAt", u.name AS "savedByName",
+    `SELECT v.version, v.title, v.saved_at AS "savedAt",
+            concat_ws(', ', u.name, (
+              SELECT string_agg(c.name, ', ' ORDER BY c.name)
+                FROM users c WHERE c.id = ANY(v.co_editors))) AS "savedByName",
             r.saved_at AS "restoredFromSavedAt"
        FROM document_versions v
        JOIN users u ON u.id = v.saved_by
@@ -273,8 +349,8 @@ export async function getVersion(
 }
 
 /**
- * Brings back an old title and content as a new version. Needs no version check, because
- * whatever it replaces stays in the history. Anyone mid-edit gets the usual conflict choice.
+ * Brings back an old title and content as a new version. It is merged like any other edit, so
+ * what someone types meanwhile is kept, and what it replaces stays in the history.
  */
 export async function restoreVersion(
   db: Db,
@@ -284,24 +360,15 @@ export async function restoreVersion(
 ): Promise<DocumentDetail> {
   await requireRole(db, userId, documentId, ["owner", "editor"]);
   await db.transaction(async (query) => {
-    // Lock first, so the current version cannot change between the check and the update.
-    const [current] = await query<{ version: number }>(
-      "SELECT version FROM documents WHERE id = $1 FOR UPDATE",
-      [documentId],
+    const before = await lockDocument(query, documentId);
+    if (before.version === version) throw new AppError(400, "This is already the current version.");
+    const [old] = await query<{ title: string; content: JSONContent }>(
+      "SELECT title, content FROM document_versions WHERE document_id = $1 AND version = $2",
+      [documentId, version],
     );
-    if (!current) throw notFound();
-    if (current.version === version) throw new AppError(400, "This is already the current version.");
-    const restored = await query(
-      `UPDATE documents d
-          SET title = v.title, content = v.content, version = d.version + 1,
-              updated_by = $3, updated_at = now()
-         FROM document_versions v
-        WHERE d.id = $1 AND v.document_id = d.id AND v.version = $2
-        RETURNING d.version`,
-      [documentId, version, userId],
-    );
-    if (restored.length === 0) throw versionNotFound();
-    await recordVersion(query, documentId, version);
+    if (!old) throw versionNotFound();
+    const merged = replaceState(before.state, old.title, old.content);
+    await saveMerged(query, userId, documentId, before, merged, version);
   });
   return getDocument(db, userId, documentId);
 }

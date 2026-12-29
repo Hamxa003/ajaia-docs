@@ -175,7 +175,7 @@ select:disabled { cursor: default; opacity: 0.5; }
 .title { display: block; width: 100%; max-width: 40rem; padding: 0.1rem 0.4rem; border: 1px solid transparent; border-radius: 6px; background: none; font-size: 1.0625rem; font-weight: 600; text-overflow: ellipsis; }
 h1.title { overflow: hidden; line-height: 1.5; white-space: nowrap; }
 input.title:hover:not(:read-only) { border-color: var(--line); }
-.status.retrying, .status.conflict, .status.blocked { color: var(--danger); }
+.status.retrying, .status.blocked { color: var(--danger); }
 .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 1.25rem; background: var(--warn-soft); border-bottom: 1px solid #ecd9a4; font-size: 0.9375rem; }
 
 .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.2rem; padding: 0.4rem 1rem; background: var(--paper); border-bottom: 1px solid var(--line); }

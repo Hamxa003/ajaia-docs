@@ -1,3 +1,4 @@
+import type { JSONContent } from "@tiptap/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connectEmbedded, migrate, type Db } from "@/lib/db";
 import {
@@ -14,8 +15,8 @@ import {
   setVisibility,
   shareDocument,
   unshareDocument,
-  updateDocument,
 } from "@/lib/documents";
+import { Browser } from "./browser";
 
 // Runs the real SQL against an in-memory Postgres.
 let db: Db;
@@ -28,6 +29,17 @@ const content = {
     { type: "paragraph", content: [{ type: "text", text: "b", marks: [{ type: "bold" }] }] },
   ],
 };
+/** Opens the document, makes one edit and saves it. */
+async function edit(
+  userId: string,
+  documentId: string,
+  change: { title?: string; content?: JSONContent },
+) {
+  const browser = await Browser.open(db, userId, documentId);
+  if (change.title !== undefined) browser.rename(change.title);
+  if (change.content !== undefined) browser.setContent(change.content);
+  await browser.sync();
+}
 const share = (email: string, role: "viewer" | "editor") =>
   shareDocument(db, "maya", id, { email, role });
 const allDocuments = async (userId: string) =>
@@ -43,20 +55,8 @@ beforeEach(async () => {
 
 describe("saving", () => {
   it("returns the title and formatting exactly as saved", async () => {
-    await updateDocument(db, "maya", id, { version: 1, title: "Final", content });
+    await edit("maya", id, { title: "Final", content });
     expect(await getDocument(db, "maya", id)).toMatchObject({ title: "Final", content, version: 2 });
-  });
-
-  it("refuses a save based on an old version and keeps the newer one", async () => {
-    await share("omar@example.com", "editor");
-    await updateDocument(db, "omar", id, { version: 1, title: "Omar's" });
-    await expect(
-      updateDocument(db, "maya", id, { version: 1, title: "Maya's" }),
-    ).rejects.toMatchObject({ status: 409 });
-    expect(await getDocument(db, "maya", id)).toMatchObject({
-      title: "Omar's",
-      updatedByName: "Omar Haddad",
-    });
   });
 });
 
@@ -64,44 +64,61 @@ describe("version history", () => {
   const list = async (userId = "maya") =>
     (await listVersions(db, userId, id, { limit: 50 })).versions;
   const numbers = async () => (await list()).map((v) => v.version);
-  const save = (userId: string, version: number, title: string) =>
-    updateDocument(db, userId, id, { version, title });
+  const save = (userId: string, title: string) => edit(userId, id, { title });
   const age = () =>
     db.query(
-      `UPDATE document_versions SET started_at = started_at - interval '6 minutes'
+      `UPDATE document_versions
+          SET started_at = started_at - interval '6 minutes', saved_at = saved_at - interval '6 minutes'
         WHERE document_id = $1`,
       [id],
     );
 
   it("folds quick saves by one person together, but keeps the original", async () => {
     expect(await numbers()).toEqual([1]);
-    await save("maya", 1, "A");
-    await save("maya", 2, "B");
+    await save("maya", "A");
+    await save("maya", "B");
     expect(await numbers()).toEqual([3, 1]);
     await age();
-    await save("maya", 3, "C");
+    await save("maya", "C");
     expect((await list()).map((v) => v.title)).toEqual(["C", "B", "Draft"]);
   });
 
-  it("starts a new entry when someone else saves, and none for a refused save", async () => {
+  it("starts a new entry when someone else saves later", async () => {
     await share("omar@example.com", "editor");
-    await save("maya", 1, "Maya's");
-    await save("omar", 2, "Omar's");
-    await expect(save("maya", 2, "Late")).rejects.toMatchObject({ status: 409 });
-    await save("maya", 3, "Maya again");
+    await save("maya", "Maya's");
+    await age();
+    await save("omar", "Omar's");
     expect((await list("omar")).map((v) => [v.title, v.savedByName])).toEqual([
-      ["Maya again", "Maya Chen"],
       ["Omar's", "Omar Haddad"],
       ["Maya's", "Maya Chen"],
       ["Draft", "Maya Chen"],
     ]);
   });
 
+  it("shares one entry between people editing together, and names them all", async () => {
+    await share("omar@example.com", "editor");
+    for (const name of ["maya", "omar", "maya", "omar"]) await save(name, `By ${name}`);
+    expect((await list()).map((v) => [v.title, v.savedByName])).toEqual([
+      ["By omar", "Omar Haddad, Maya Chen"],
+      ["Draft", "Maya Chen"],
+    ]);
+  });
+
+  it("keeps the text from before a large removal", async () => {
+    const paragraph = (text: string) => ({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    await edit("maya", id, { content: paragraph("word ".repeat(100)) });
+    await edit("maya", id, { content: paragraph("gone") });
+    expect(await numbers()).toEqual([3, 2, 1]);
+  });
+
   it("restores title and content as a new version, losing nothing", async () => {
-    await updateDocument(db, "maya", id, { version: 1, title: "Good", content });
+    await edit("maya", id, { title: "Good", content });
     await age();
     const empty = { type: "doc", content: [{ type: "paragraph" }] };
-    await updateDocument(db, "maya", id, { version: 2, title: "Bad", content: empty });
+    await edit("maya", id, { title: "Bad", content: empty });
 
     expect(await restoreVersion(db, "maya", id, 2)).toMatchObject({
       title: "Good", content, version: 4,
@@ -109,17 +126,20 @@ describe("version history", () => {
     expect(await getVersion(db, "maya", id, 3)).toEqual({ version: 3, title: "Bad", content: empty });
 
     // Typing after a restore must not fold the restored entry away.
-    await save("maya", 4, "Better");
+    await save("maya", "Better");
     expect(await numbers()).toEqual([5, 4, 3, 2, 1]);
     const [latest, restored, , source] = await list();
     expect(latest.restoredFromSavedAt).toBeNull();
     expect(restored.restoredFromSavedAt).toBe(source.savedAt);
   });
 
-  it("makes someone who was mid-edit choose after a restore", async () => {
-    await save("maya", 1, "Changed");
+  it("keeps what someone types while a version is restored", async () => {
+    await edit("maya", id, { content });
+    const browser = await Browser.open(db, "maya", id);
+    browser.type("Hi", 2, " there");
     await restoreVersion(db, "maya", id, 1);
-    await expect(save("maya", 2, "Stale")).rejects.toMatchObject({ status: 409 });
+    await browser.sync();
+    expect(JSON.stringify((await getDocument(db, "maya", id)).content)).toContain(" there");
   });
 
   it("refuses the current version and versions that don't exist", async () => {
@@ -130,7 +150,7 @@ describe("version history", () => {
   });
 
   it("is hidden from viewers, strangers and public visitors", async () => {
-    await save("maya", 1, "Changed");
+    await save("maya", "Changed");
     await setVisibility(db, "maya", id, true);
     await share("priya@example.com", "viewer");
     for (const [userId, status] of [["priya", 403], ["omar", 404]] as const) {
@@ -143,7 +163,7 @@ describe("version history", () => {
   it("lists one page at a time", async () => {
     for (let version = 1; version < 5; version++) {
       await age();
-      await save("maya", version, `V${version + 1}`);
+      await save("maya", `V${version + 1}`);
     }
     const first = await listVersions(db, "maya", id, { limit: 3 });
     expect(first.versions.map((v) => v.version)).toEqual([5, 4, 3]);
@@ -153,7 +173,7 @@ describe("version history", () => {
   });
 
   it("gives documents from before history existed a first entry, once", async () => {
-    await save("maya", 1, "Existing");
+    await save("maya", "Existing");
     await db.query("DELETE FROM document_versions WHERE document_id = $1", [id]);
     await migrate(db);
     await migrate(db);
@@ -166,7 +186,7 @@ describe("access", () => {
     const hidden = { status: 404 };
     await expect(getDocument(db, "omar", id)).rejects.toMatchObject(hidden);
     await expect(listCollaborators(db, "omar", id)).rejects.toMatchObject(hidden);
-    await expect(updateDocument(db, "omar", id, { version: 1, title: "x" })).rejects.toMatchObject(hidden);
+    await expect(edit("omar", id, { title: "x" })).rejects.toMatchObject(hidden);
     await expect(deleteDocument(db, "omar", id)).rejects.toMatchObject(hidden);
     expect((await allDocuments("omar")).map((d) => d.id)).not.toContain(id);
   });
@@ -174,12 +194,12 @@ describe("access", () => {
   it("lets viewers read only", async () => {
     await share("priya@example.com", "viewer");
     expect((await getDocument(db, "priya", id)).role).toBe("viewer");
-    await expect(updateDocument(db, "priya", id, { version: 1, title: "x" })).rejects.toMatchObject({ status: 403 });
+    await expect(edit("priya", id, { title: "x" })).rejects.toMatchObject({ status: 403 });
   });
 
   it("lets editors edit, but not share, unshare or delete", async () => {
     await share("omar@example.com", "editor");
-    await updateDocument(db, "omar", id, { version: 1, title: "Edited" });
+    await edit("omar", id, { title: "Edited" });
     const denied = { status: 403 };
     await expect(
       shareDocument(db, "omar", id, { email: "priya@example.com", role: "viewer" }),
@@ -221,7 +241,7 @@ describe("public link", () => {
   });
 
   it("lets anyone read, and nothing more, until it is turned off", async () => {
-    await updateDocument(db, "maya", id, { version: 1, content });
+    await edit("maya", id, { content });
     await setVisibility(db, "maya", id, true);
     expect(await getPublicDocument(db, id)).toEqual({
       title: "Draft",
@@ -229,7 +249,7 @@ describe("public link", () => {
       ownerName: "Maya Chen",
     });
     await expect(listCollaborators(db, "omar", id)).rejects.toMatchObject(hidden);
-    await expect(updateDocument(db, "omar", id, { version: 2, title: "x" })).rejects.toMatchObject(hidden);
+    await expect(edit("omar", id, { title: "x" })).rejects.toMatchObject(hidden);
     expect((await allDocuments("omar")).map((d) => d.id)).not.toContain(id);
 
     await setVisibility(db, "maya", id, false);
@@ -241,7 +261,7 @@ describe("public link", () => {
     await expect(setVisibility(db, "omar", id, true)).rejects.toMatchObject({ status: 403 });
     await expect(setVisibility(db, "priya", id, true)).rejects.toMatchObject(hidden);
     await setVisibility(db, "maya", id, true);
-    await updateDocument(db, "omar", id, { version: 1, title: "Still saves" });
+    await edit("omar", id, { title: "Still saves" });
   });
 });
 
@@ -262,7 +282,7 @@ describe("documents list", () => {
       created.unshift(next);
     }
     // Editing an old document must not move it.
-    await updateDocument(db, "priya", created[4], { version: 1, title: "Edited" });
+    await edit("priya", created[4], { title: "Edited" });
 
     const get = (page: number) => listDocuments(db, "priya", { page, pageSize: 2 });
     const pages = [await get(1), await get(2), await get(3)];

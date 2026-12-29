@@ -4,9 +4,10 @@
 
 One Next.js app in TypeScript, backed by Postgres.
 
-- `components/`: dashboard, editor, share dialog, and the autosave hook
+- `components/`: dashboard, editor, share dialog, and the live editing hook
 - `app/api/`: thin routes that authenticate, validate input and call a service
 - `lib/documents.ts`: all document SQL and every access rule
+- `lib/merge.ts`: merges people's edits with Yjs; `lib/ydoc.ts` is the part shared with the browser
 - `lib/accounts.ts`: registration and sign-in; `lib/password.ts` hashes passwords with scrypt
 - `lib/import.ts`: file to HTML to editor JSON
 - `lib/editor-extensions.ts`: the document format, shared by browser, server and import
@@ -16,13 +17,22 @@ Four tables: `users`, `documents`, `document_shares` and `document_versions`.
 
 ## What I prioritised
 
-**Not losing work.** Every save carries the version it was based on, and the check is part of the
-`UPDATE` statement. Two people saving at once cannot both win: the second gets a 409 and chooses
-"Load their version" or "Replace with mine". Network and server errors retry automatically.
+**Not losing work.** Each open document is a Yjs document. The browser sends its edits, not the whole
+text, to `POST /api/documents/:id/sync` and gets everyone else's back. The server merges them into
+`documents.ydoc` while holding a lock on the row, and writes the plain `title` and `content` from the
+result. Nothing is refused for being based on an older version. Edits stay queued in the browser until
+the server confirms them, network and server errors retry, and sending an edit twice is harmless.
 
-**Going back.** Every save also updates the version history, in the same transaction. One person's saves
-within five minutes share an entry, because autosave would otherwise create hundreds. The original,
-restored versions and other people's work always keep their own entry. Restoring writes a new version
+Yjs alone still loses text in one case. The editor changes a paragraph into a heading or list, or joins
+two, by deleting the block and inserting a copy, which also drops what someone else was typing in it.
+`lib/merge.ts` finds text that was deleted without anyone asking for it and puts it back, in the copy if
+it recognises one, otherwise as a paragraph in the same place. For that, the stored state keeps deleted
+text; it is stripped from everything sent to a browser.
+
+**Going back.** Every save also updates the version history, in the same transaction. Saves within
+five minutes share an entry if they are by one person or by people editing together, because live editing
+would otherwise create hundreds. The entry names everyone involved. The original, restored versions and
+the text before a large removal always keep their own entry. Restoring writes a new version
 rather than rewinding, so it can itself be undone. Viewers and public visitors cannot see history,
 since it can hold text that was removed on purpose.
 
@@ -42,9 +52,9 @@ while tests and production still use the same SQL.
 
 | Choice | Cost |
 |---|---|
-| Version check instead of real-time merging | People typing at the same time will see conflicts |
 | Own email and password sign-in | No email verification, password reset or rate limiting yet |
-| Polling every 15 seconds | Not live, and one small query per open tab |
+| Yjs over short requests instead of WebSockets | Works on Vercel with only Postgres, but changes take about a second and each open tab asks every 1 to 3 seconds |
+| Stored Yjs state keeps deleted text | It grows with editing; very old, busy documents would need trimming |
 | Schema created at startup | Fine for one version; needs real migrations after that |
 | Full copy of the document per history entry, never trimmed | Storage grows with editing; large busy documents would need a limit |
 | Import creates a new document only | No merging into an existing draft |
@@ -52,5 +62,5 @@ while tests and production still use the same SQL.
 ## Next 2-4 hours
 
 1. Rate limiting for sign-in, then email verification and password reset
-2. An end-to-end browser test of the share and conflict flows
-3. Presence ("Omar is editing"), then Yjs if simultaneous editing proves common
+2. An end-to-end browser test of the share and live editing flows
+3. Presence and live cursors ("Omar is editing")

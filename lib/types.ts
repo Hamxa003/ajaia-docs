@@ -34,7 +34,7 @@ export type DocumentDetail = {
   id: string;
   title: string;
   content: JSONContent;
-  /** Goes up by one on every save. Used to detect conflicting edits. */
+  /** Goes up by one on every save. Tells whether there is anything new to fetch. */
   version: number;
   updatedAt: string;
   updatedByName: string;
@@ -44,6 +44,17 @@ export type DocumentDetail = {
   isPublic: boolean;
 };
 
+/** A document opened for live editing. `state` is its Yjs state in base64. */
+export type LiveDocument = DocumentDetail & { state: string };
+
+export type SyncResult = {
+  version: number;
+  role: Role;
+  isPublic: boolean;
+  /** Yjs update in base64 with what the browser is missing, or null if it is up to date. */
+  update: string | null;
+};
+
 /** All that a visitor with only the public link gets to see. */
 export type PublicDocumentDetail = Pick<DocumentDetail, "title" | "content" | "ownerName">;
 
@@ -51,6 +62,7 @@ export type VersionSummary = {
   version: number;
   title: string;
   savedAt: string;
+  /** Everyone who edited during this entry, the last one first. */
   savedByName: string;
   /** When the version this one was restored from was saved, or null if it is an ordinary save. */
   restoredFromSavedAt: string | null;

@@ -18,7 +18,7 @@ Claude Code (Claude Opus 5.6) for planning, implementation, tests and drafting t
 - **HTML as the storage format**: replaced by validated JSON to avoid script injection.
 - **A separate clean-up step for unsafe links in imports**: removed once the rule moved into the
   shared editor schema, so there is one definition instead of two.
-- **Last write wins**: replaced by version checks.
+- **Last write wins**: replaced by version checks, and later by merging with Yjs.
 
 ## How it was verified
 

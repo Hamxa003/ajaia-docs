@@ -22,6 +22,9 @@ export const SCHEMA_SQL = [
    )`,
   // Added after the first release, so existing databases need it too. Private unless changed.
   `ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_public boolean NOT NULL DEFAULT false`,
+  // Added with live editing: the Yjs state that `title` and `content` are read from. Null until the
+  // document is first opened.
+  `ALTER TABLE documents ADD COLUMN IF NOT EXISTS ydoc bytea`,
   `CREATE TABLE IF NOT EXISTS document_shares (
      document_id uuid NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
      user_id     text NOT NULL REFERENCES users(id),
@@ -41,6 +44,8 @@ export const SCHEMA_SQL = [
      restored_from integer,
      PRIMARY KEY (document_id, version)
    )`,
+  // Added with live editing: who else edited during this entry, besides saved_by.
+  `ALTER TABLE document_versions ADD COLUMN IF NOT EXISTS co_editors text[] NOT NULL DEFAULT '{}'`,
   `CREATE INDEX IF NOT EXISTS documents_owner_idx ON documents (owner_id)`,
   `CREATE INDEX IF NOT EXISTS users_name_idx ON users (name, id)`,
   `CREATE INDEX IF NOT EXISTS document_shares_user_idx ON document_shares (user_id)`,

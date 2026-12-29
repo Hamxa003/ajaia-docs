@@ -32,7 +32,7 @@ Create your own account from the sign-in page, or use one of these. Their passwo
 
 **To review sharing:** sign in as Maya, create a document, click **Share** and enter
 `omar@example.com`. In a private window, sign in as Omar. The document is in his list, marked "Can edit".
-Change Omar to "Can view" and the editor becomes read-only for him within 15 seconds.
+Change Omar to "Can view" and the editor becomes read-only for him within a few seconds.
 
 ## What it does
 
@@ -41,7 +41,8 @@ Change Omar to "Can view" and the editor becomes read-only for him within 15 sec
 - Bold, italic, underline, three heading levels, bulleted and numbered lists, undo and redo
 - One list of your own and shared documents, newest first, with a choice of page size
 - Autosave, with a visible status and a warning before leaving with unsaved work
-- Conflict protection: if someone else saved first, you choose which version to keep
+- Live editing: several people can type in the same document at once. Everyone's changes are merged and show
+  up for the others within a few seconds, and undo only undoes your own
 - Version history for the owner and editors: preview any earlier version and restore it. Restoring adds a
   new version, so nothing is lost
 - Import a file as a new document
@@ -82,7 +83,11 @@ from `DATABASE_URL`, or with `SESSION_SECRET` if you set one.
   are not listed there; share with them by typing the full email.
 - A public link is the document's normal address. Making the document private stops it working for
   everyone else; making it public again brings back the same link.
-- Version history combines one person's saves within five minutes into one entry, and is never trimmed.
-- Other people's changes appear on focus or within 15 seconds, not live.
+- Version history combines saves within five minutes into one entry if they are by one person, or by people
+  editing together. It is never trimmed.
+- Other people's changes arrive about a second apart while anyone is typing, and there are no live cursors.
+- If two people restructure the same paragraph at the same moment, for example both turn it into a heading,
+  it can appear twice. Text typed in a block that someone else deletes at that moment is kept as its own
+  paragraph, or put into the block that replaced it, without its bold, italic or link formatting.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md), [AI_WORKFLOW.md](AI_WORKFLOW.md) and [PLAN.md](PLAN.md).

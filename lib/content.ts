@@ -5,7 +5,7 @@ import { editorExtensions, isSafeLink } from "./editor-extensions";
 export const MAX_CONTENT_CHARS = 2_000_000;
 export const EMPTY_DOCUMENT: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
-const schema = getSchema(editorExtensions);
+export const contentSchema = getSchema(editorExtensions);
 
 /** Rejects anything the editor could not have produced, and returns normalised JSON. */
 export function validateContent(input: unknown): JSONContent {
@@ -13,8 +13,8 @@ export function validateContent(input: unknown): JSONContent {
     throw new AppError(413, "This document is too large to save.");
   }
   try {
-    const doc = schema.nodeFromJSON(input);
-    if (doc.type !== schema.topNodeType) throw new Error("Root node must be a document");
+    const doc = contentSchema.nodeFromJSON(input);
+    if (doc.type !== contentSchema.topNodeType) throw new Error("Root node must be a document");
     doc.check();
     doc.descendants((node) => {
       for (const mark of node.marks) {
