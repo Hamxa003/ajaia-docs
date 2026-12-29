@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/lib/client";
 import { editorExtensions } from "@/lib/editor-extensions";
 import type { DocumentDetail, User } from "@/lib/types";
+import { Avatar } from "./avatar";
+import { BackIcon } from "./icons";
 import { ShareDialog } from "./share-dialog";
 import { Toolbar } from "./toolbar";
 import { useAutosave, type SaveStatus } from "./use-autosave";
@@ -120,7 +122,9 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
       <header className="topbar editor-bar">
         <Link
           href="/"
-          className="button quiet back"
+          className="icon-button back"
+          title="Back to documents"
+          aria-label="Back to documents"
           onClick={async (event) => {
             if (!isDirty() || event.metaKey || event.ctrlKey) return;
             event.preventDefault();
@@ -129,34 +133,41 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
             else setActionError("Your latest changes aren't saved yet, so this page stayed open.");
           }}
         >
-          ← Documents
+          <BackIcon />
         </Link>
-        <input
-          className="title"
-          aria-label="Document name"
-          value={title}
-          maxLength={200}
-          readOnly={!canEdit}
-          onChange={(event) => changeTitle(event.target.value)}
-          onBlur={() => !title.trim() && setTitle(savedTitle.current)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") editor?.commands.focus("start");
-          }}
-        />
-        {canEdit ? (
-          <span className={`status ${status}`} role="status">
-            {STATUS_TEXT[status]}
-          </span>
-        ) : (
-          <span className="badge">View only</span>
-        )}
-        {role !== "owner" && <span className="muted owner">Owned by {initial.ownerName}</span>}
+        <div className="document-heading">
+          <input
+            className="title"
+            aria-label="Document name"
+            value={title}
+            maxLength={200}
+            readOnly={!canEdit}
+            onChange={(event) => changeTitle(event.target.value)}
+            onBlur={() => !title.trim() && setTitle(savedTitle.current)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") editor?.commands.focus("start");
+            }}
+          />
+          <div className="document-meta">
+            {canEdit ? (
+              <span className={`status ${status}`} role="status">
+                {STATUS_TEXT[status]}
+              </span>
+            ) : (
+              <span className="badge">View only</span>
+            )}
+            {role !== "owner" && <span className="owner">Owned by {initial.ownerName}</span>}
+          </div>
+        </div>
         <button
           className={role === "owner" ? "button primary" : "button"}
           onClick={() => setSharing(true)}
         >
           {role === "owner" ? "Share" : "People"}
         </button>
+        <span className="signed-in" title={`Signed in as ${user.name}`}>
+          <Avatar name={user.name} />
+        </span>
       </header>
 
       {status === "conflict" && (

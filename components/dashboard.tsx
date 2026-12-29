@@ -7,6 +7,7 @@ import { api, messageOf } from "@/lib/client";
 import { IMPORT_EXTENSIONS, MAX_IMPORT_BYTES } from "@/lib/import-limits";
 import type { DocumentSummary, User } from "@/lib/types";
 import { Avatar } from "./avatar";
+import { TrashIcon } from "./icons";
 import { Modal } from "./modal";
 
 export function Dashboard({ user, documents }: { user: User; documents: DocumentSummary[] }) {
@@ -123,11 +124,12 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
         {error && <p className="error" role="alert">{error}</p>}
 
         <section aria-labelledby="owned">
-          <h2 id="owned">Your documents</h2>
+          <SectionHeader id="owned" title="Your documents" count={owned.length} />
           {owned.length === 0 ? (
             <p className="empty">Nothing here yet. Create a document or import a file.</p>
           ) : (
             <ul className="documents">
+              <ColumnLabels access="Access" />
               {owned.map((document) => (
                 <li key={document.id}>
                   <Link href={`/documents/${document.id}`}>
@@ -140,11 +142,12 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
                     <Updated at={document.updatedAt} />
                   </Link>
                   <button
-                    className="button quiet delete"
+                    className="icon-button delete"
+                    title="Delete"
                     aria-label={`Delete ${document.title}`}
                     onClick={() => setDeleting(document)}
                   >
-                    Delete
+                    <TrashIcon />
                   </button>
                 </li>
               ))}
@@ -153,11 +156,12 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
         </section>
 
         <section aria-labelledby="shared">
-          <h2 id="shared">Shared with you</h2>
+          <SectionHeader id="shared" title="Shared with you" count={shared.length} />
           {shared.length === 0 ? (
             <p className="empty">When someone shares a document with you, it shows up here.</p>
           ) : (
             <ul className="documents shared">
+              <ColumnLabels access="Shared by" />
               {shared.map((document) => (
                 <li key={document.id}>
                   <Link href={`/documents/${document.id}`}>
@@ -211,6 +215,26 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
         </Modal>
       )}
     </>
+  );
+}
+
+function SectionHeader({ id, title, count }: { id: string; title: string; count: number }) {
+  return (
+    <div className="section-header">
+      <h2 id={id}>{title}</h2>
+      {count > 0 && <span className="count">{count}</span>}
+    </div>
+  );
+}
+
+/** Visual only: each row already reads as a full sentence to a screen reader. */
+function ColumnLabels({ access }: { access: string }) {
+  return (
+    <li className="column-labels" aria-hidden="true">
+      <span>Name</span>
+      <span>{access}</span>
+      <span>Last edited</span>
+    </li>
   );
 }
 

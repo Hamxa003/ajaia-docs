@@ -2,6 +2,7 @@
 
 import { useEditorState, type Editor } from "@tiptap/react";
 import type { ReactNode } from "react";
+import { UndoIcon } from "./icons";
 
 const BLOCKS = [
   { value: "0", label: "Normal text" },
@@ -60,7 +61,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
         onChange={(event) => setBlock(event.target.value)}
       >
         {BLOCKS.map((block) => (
-          <option key={block.value} value={block.value}>
+          <option key={block.value} value={block.value} className={`block-${block.value}`}>
             {block.label}
           </option>
         ))}
@@ -100,27 +101,6 @@ function ListIcon({ numbered = false }: { numbered?: boolean }) {
           <path d={`M8 ${y}h10`} stroke="currentColor" strokeWidth="1.6" />
         </g>
       ))}
-    </svg>
-  );
-}
-
-function UndoIcon({ redo = false }: { redo?: boolean }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path
-        d="M7 4 3.5 7.5 7 11M3.5 7.5H12a4 4 0 0 1 0 8H8"
-        transform={redo ? "matrix(-1 0 0 1 20 0)" : undefined}
-      />
     </svg>
   );
 }
