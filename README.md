@@ -3,6 +3,8 @@
 A small collaborative document editor: write rich text, import files, and share documents with
 view or edit access.
 
+**Live:** https://ajaia-docs-lime-chi.vercel.app
+
 ## Run it locally
 
 Needs Node 20.9 or newer. No database or accounts to set up.
