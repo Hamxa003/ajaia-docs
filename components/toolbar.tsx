@@ -79,27 +79,48 @@ export function Toolbar({ editor }: { editor: Editor }) {
         pressed: state.numbers,
       })}
       <span className="divider" />
-      {button("Undo", "↶", () => chain().undo().run(), { disabled: !state.canUndo })}
-      {button("Redo", "↷", () => chain().redo().run(), { disabled: !state.canRedo })}
+      {button("Undo", <UndoIcon />, () => chain().undo().run(), { disabled: !state.canUndo })}
+      {button("Redo", <UndoIcon redo />, () => chain().redo().run(), { disabled: !state.canRedo })}
     </div>
   );
 }
 
 function ListIcon({ numbered = false }: { numbered?: boolean }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      {[4, 9, 14].map((y, index) => (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      {[4, 10, 16].map((y, index) => (
         <g key={y}>
           {numbered ? (
-            <text x="0.5" y={y + 2.5} fontSize="7" fill="currentColor">
+            <text x="1" y={y + 2.4} fontSize="6.5" fontWeight="600" fill="currentColor">
               {index + 1}
             </text>
           ) : (
-            <circle cx="2.5" cy={y} r="1.5" fill="currentColor" />
+            <circle cx="3" cy={y} r="1.5" fill="currentColor" />
           )}
-          <path d={`M7 ${y}h10`} stroke="currentColor" strokeWidth="1.6" />
+          <path d={`M8 ${y}h10`} stroke="currentColor" strokeWidth="1.6" />
         </g>
       ))}
+    </svg>
+  );
+}
+
+function UndoIcon({ redo = false }: { redo?: boolean }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path
+        d="M7 4 3.5 7.5 7 11M3.5 7.5H12a4 4 0 0 1 0 8H8"
+        transform={redo ? "matrix(-1 0 0 1 20 0)" : undefined}
+      />
     </svg>
   );
 }

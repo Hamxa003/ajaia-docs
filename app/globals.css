@@ -17,7 +17,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--canvas); }
-h1, h2, p, ul { margin: 0; }
+h1, h2, h3, p, ul, ol { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
@@ -43,6 +43,16 @@ button:disabled { cursor: default; opacity: 0.5; }
 .button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .button.quiet { border-color: transparent; background: none; color: var(--muted); }
 .button.quiet:hover:not(:disabled) { color: var(--ink); background: var(--canvas); }
+.button.quiet.delete:hover:not(:disabled) { color: var(--danger); }
+select {
+  appearance: none;
+  height: 2.1rem;
+  padding: 0 1.75rem 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235a6675' stroke-width='1.5'%3E%3Cpath d='M1 .75l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.6rem center;
+  font-size: 0.9375rem;
+}
 
 .avatar {
   display: inline-grid;
@@ -74,6 +84,9 @@ button:disabled { cursor: default; opacity: 0.5; }
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
+/* Borderless buttons at either end: line their text up with the bar's padding. */
+.topbar > .button.quiet:first-child { margin-left: -0.85rem; }
+.topbar > .button.quiet:last-child { margin-right: -0.85rem; }
 .brand { font-weight: 650; }
 .account-name { font-size: 0.9375rem; }
 
@@ -89,17 +102,23 @@ button:disabled { cursor: default; opacity: 0.5; }
 .dashboard { max-width: 56rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; display: grid; gap: 2rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .dashboard h2 { font-size: 1.125rem; margin-bottom: 0.6rem; }
-.documents { list-style: none; padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
-.documents li { display: flex; align-items: center; padding-right: 0.5rem; }
+.documents { list-style: none; padding: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.documents li { display: flex; align-items: center; }
+.documents li:hover { background: #f7f9fa; }
+.documents .delete { width: 4.75rem; margin-right: 0.5rem; padding-inline: 0; text-align: center; }
 .documents li + li { border-top: 1px solid var(--line); }
 .documents a { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 14rem 9rem; align-items: center; gap: 1rem; padding: 0.8rem 1rem; color: inherit; text-decoration: none; }
+/* No Delete button here, so the date takes its space and the columns match the list above. */
+.documents.shared a { grid-template-columns: minmax(0, 1fr) 14rem 14.25rem; }
+.documents a:focus-visible { outline-offset: -2px; }
 .documents a:hover strong { text-decoration: underline; }
 .documents strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-.documents time { color: var(--muted); font-size: 0.875rem; }
+.documents time { text-align: right; color: var(--muted); font-size: 0.875rem; }
 .empty { padding: 1.25rem; border: 1px dashed #b9c2cc; border-radius: 8px; color: var(--muted); }
 
 .title { flex: 1; min-width: 6rem; padding: 0.3rem 0.5rem; border: 1px solid transparent; border-radius: 6px; background: none; font-size: 1.0625rem; font-weight: 600; text-overflow: ellipsis; }
 .title:hover:not(:read-only) { border-color: var(--line); }
+.editor-bar .owner { white-space: nowrap; }
 .status { font-size: 0.875rem; color: var(--muted); white-space: nowrap; }
 .status.retrying, .status.conflict, .status.blocked { color: var(--danger); }
 .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 1.25rem; background: var(--warn-soft); border-bottom: 1px solid #ecd9a4; font-size: 0.9375rem; }
@@ -108,7 +127,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 .toolbar button { display: grid; place-items: center; min-width: 2.1rem; height: 2.1rem; border: 0; border-radius: 5px; background: none; }
 .toolbar button:hover:not(:disabled) { background: var(--canvas); }
 .toolbar button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); }
-.toolbar select, .modal select { height: 2.1rem; padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); font-size: 0.9375rem; }
 .divider { width: 1px; height: 1.3rem; margin: 0 0.35rem; background: var(--line); }
 
 .canvas { padding: 2rem 1rem 4rem; }
@@ -131,19 +149,30 @@ dialog::backdrop { background: rgb(20 30 40 / 0.4); }
 .modal h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .share-form { display: flex; gap: 0.5rem; }
-.share-form input { flex: 1; min-width: 0; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 5px; }
+.share-form select { height: auto; }
+.share-form input { flex: 1; min-width: 0; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; }
 .people { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
 .people li { display: flex; align-items: center; gap: 0.6rem; }
 .person { flex: 1; min-width: 0; }
-.person strong, .person .muted { display: block; overflow: hidden; text-overflow: ellipsis; }
+.person strong, .person .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 640px) {
   .account-name, .editor-bar .owner { display: none; }
   .editor-bar { flex-wrap: wrap; padding: 0.5rem 0.75rem; }
+  .topbar.editor-bar > .button.back { margin: 0 auto 0 -0.35rem; }
   .editor-bar .title { order: 1; flex-basis: 100%; }
-  .documents a { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+  .toolbar { flex-wrap: nowrap; gap: 0; padding: 0.4rem 0.5rem; }
+  .toolbar button { flex: 1; min-width: 0; }
+  .toolbar select { flex: none; }
+  .divider { flex: none; margin: 0 0.15rem; }
+  .documents time { text-align: left; }
+  .documents a, .documents.shared a { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
   .canvas { padding: 0; }
-  .page { padding: 1.5rem 1.1rem; border-inline: 0; }
+  .page { min-height: calc(100dvh - 9rem); padding: 1.5rem 1.25rem; border: 0; }
   .share-form, .people li { flex-wrap: wrap; }
   .share-form input { flex-basis: 100%; }
+  .share-form select { flex: 1; }
+  /* Name on its own line, controls under it, both clear of the avatar. */
+  .people li:has(select) .person { flex-basis: calc(100% - 2.6rem); }
+  .people select { margin-left: 2.6rem; }
 }

@@ -140,7 +140,7 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
                     <Updated at={document.updatedAt} />
                   </Link>
                   <button
-                    className="button quiet"
+                    className="button quiet delete"
                     aria-label={`Delete ${document.title}`}
                     onClick={() => setDeleting(document)}
                   >
@@ -157,7 +157,7 @@ export function Dashboard({ user, documents }: { user: User; documents: Document
           {shared.length === 0 ? (
             <p className="empty">When someone shares a document with you, it shows up here.</p>
           ) : (
-            <ul className="documents">
+            <ul className="documents shared">
               {shared.map((document) => (
                 <li key={document.id}>
                   <Link href={`/documents/${document.id}`}>

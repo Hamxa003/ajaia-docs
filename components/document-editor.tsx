@@ -120,7 +120,7 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
       <header className="topbar editor-bar">
         <Link
           href="/"
-          className="button quiet"
+          className="button quiet back"
           onClick={async (event) => {
             if (!isDirty() || event.metaKey || event.ctrlKey) return;
             event.preventDefault();
@@ -151,7 +151,10 @@ export function DocumentEditor({ document: initial, user, people }: Props) {
           <span className="badge">View only</span>
         )}
         {role !== "owner" && <span className="muted owner">Owned by {initial.ownerName}</span>}
-        <button className="button primary" onClick={() => setSharing(true)}>
+        <button
+          className={role === "owner" ? "button primary" : "button"}
+          onClick={() => setSharing(true)}
+        >
           {role === "owner" ? "Share" : "People"}
         </button>
       </header>
