@@ -145,7 +145,3 @@ email invites, sign-in rate limiting, email verification, password reset.
 - 2026-12-29: walkthrough video recorded, and the project shared as a Google Drive folder.
 - 2026-12-29: live editing merged into `main` and deployed. Checked on the live site with two windows typing
   in one document at once: both texts were kept.
-
-## Waiting on the owner
-
-1. Read `AI_WORKFLOW.md` and correct anything that doesn't match your own account.
